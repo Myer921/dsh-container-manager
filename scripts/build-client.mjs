@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as esbuild from 'esbuild'
@@ -56,6 +56,10 @@ export async function buildClient({ check = false } = {}) {
   const result = await esbuild.build(clientBuildOptions())
   const output = result.outputFiles[0].text
   if (check) {
+    if (!existsSync(OUTPUT)) {
+      console.error('缺少 client.js，请先运行 npm run build:client')
+      process.exit(1)
+    }
     const current = readFileSync(OUTPUT, 'utf8')
     if (current !== output) {
       console.error('client.js 与 src/ 不一致，请运行 npm run build:client')

@@ -4,7 +4,7 @@
  * 无需完整 DSH 宿主；默认数据目录落在临时目录（配合 systemd PrivateTmp 退出即清理）。
  */
 
-import { mkdtempSync, readFileSync, rmSync, watch } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -40,6 +40,10 @@ const { createPendingStore } = await import('../lib/pending.js')
 const { createPlanner } = await import('../lib/plan.js')
 const { createTerminalService } = await import('../lib/terminal.js')
 const { createTrashStore } = await import('../lib/trash.js')
+
+if (!existsSync(join(ROOT, 'client.js'))) {
+  await buildClient()
+}
 
 const configStore = createConfigStore({})
 const dataPaths = paths()
@@ -185,6 +189,9 @@ const INDEX_HTML = `<!doctype html>
       })
       const script = document.createElement('script')
       script.src = '/dev/client.js'
+      script.onerror = () => {
+        document.getElementById('root').textContent = '加载 /dev/client.js 失败，请检查开发服务日志。'
+      }
       script.onload = () => {
         if (!PanelComponent) {
           document.getElementById('root').textContent = '未能挂载容器面板'
@@ -209,8 +216,9 @@ const server = createServer((req, res) => {
   const asset = STATIC_ASSETS.get(pathname)
   if (asset) {
     try {
+      const content = readFileSync(asset)
       res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-store' })
-      res.end(readFileSync(asset))
+      res.end(content)
     } catch (error) {
       res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
       res.end(String(error && error.message ? error.message : error))
@@ -219,6 +227,7 @@ const server = createServer((req, res) => {
   }
   if (pathname === PREFIX || pathname.startsWith(PREFIX + '/')) {
     Promise.resolve(api.handle(req, res)).catch((error) => {
+      if (res.headersSent) return
       res.statusCode = 500
       res.setHeader('content-type', 'application/json; charset=utf-8')
       res.end(JSON.stringify({ ok: false, error: { code: 'INTERNAL', message: String(error && error.message) } }))
@@ -241,6 +250,9 @@ const srcWatcher = watch(join(ROOT, 'src'), { recursive: true }, () => {
     })
   }, 80)
 })
+srcWatcher.on('error', (error) => {
+  process.stderr.write('[devserver] 目录监听异常：' + String(error && error.message ? error.message : error) + '\n')
+})
 
 function shutdown() {
   if (rebuildTimer) clearTimeout(rebuildTimer)
@@ -251,10 +263,11 @@ function shutdown() {
     if (ownedTempDir) rmSync(ownedTempDir, { recursive: true, force: true })
     process.exit(0)
   })
+  server.closeAllConnections?.()
 }
 process.on('SIGINT', shutdown)
 process.on('SIGTERM', shutdown)
 
 server.listen(PORT, HOST, () => {
-  process.stdout.write(`[devserver] 容器台开发预览已启动：http://${HOST}:${PORT}/ （数据目录 ${process.env.DSH_CM_DIR}）\n`)
+  process.stdout.write(`[devserver] 容器台开发预览已启动：http://${HOST}:${PORT}/ （数据目录 ${dataPaths.dir}）\n`)
 })
