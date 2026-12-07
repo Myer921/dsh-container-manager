@@ -34,12 +34,13 @@ try {
 /** 把一段顶层函数源码连同它依赖的同文件函数一起装进沙箱。 */
 function build(names, extra) {
   const source = names.map((name) => {
-    const marker = '\nfunction ' + name + '('
-    const start = CLIENT.indexOf(marker)
-    assert.ok(start >= 0, 'src/client 里找不到函数 ' + name)
-    const next = CLIENT.indexOf('\nfunction ', start + marker.length)
-    assert.ok(next > start, name + ' 后面没有别的函数，抽不出来')
-    return CLIENT.slice(start + 1, next)
+    const match = new RegExp(`(?:^|\\n)(?:export )?function ${name}\\(`).exec(CLIENT)
+    assert.ok(match, 'src/client 里找不到函数 ' + name)
+    const start = match.index + (match[0].startsWith('\n') ? 1 : 0)
+    const rest = CLIENT.slice(start + match[0].length)
+    const nextMatch = /\n(?:export )?(?:const |let |class |async function |function )/.exec(rest)
+    const chunk = nextMatch ? CLIENT.slice(start, start + match[0].length + nextMatch.index) : CLIENT.slice(start)
+    return chunk.replace(/^export /, '')
   }).join('\n')
   const keys = Object.keys(extra)
   const factory = new Function('React', 'h', ...keys, source + '\nreturn { ' + names.join(', ') + ' }')

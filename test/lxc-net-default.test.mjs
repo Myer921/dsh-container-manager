@@ -29,7 +29,7 @@ test('新建默认网桥固定 lxcbr0，不再回落到第一块网桥', () => {
 
 test('跳转辅助函数必须定义在 Panel 内部（否则 setter 取不到）', () => {
   const panelStart = CLIENT.indexOf('function Panel() {')
-  const panelEnd = CLIENT.indexOf('function expiryText', panelStart)
+  const panelEnd = CLIENT.indexOf('\n}\n', panelStart)
   assert.ok(panelStart > 0 && panelEnd > panelStart, '没找到 Panel 的起止位置')
 
   for (const name of ['function startCreate()', 'function openNodeNetworks(node)']) {
