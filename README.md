@@ -439,7 +439,6 @@ LXC 的系统镜像缓存在别处，跟数据目录分开（2026-11-21 迁到�
 | `confirmRequired` | `true` | 关掉后危险操作直接执行（不建议，等于把确认通道交给 AI） |
 | `confirmTtlSeconds` | `600` | 待确认存活时间，钳在 30–3600 |
 | `allowLogs` | `true` | 关掉后 `container_logs` 报错 |
-| `allowExec` | `false` | 预留：容器内执行命令（终端走独立 WebSocket，不归它管） |
 | `auditKeepLines` | `2000` | 审计保留行数 |
 | `compose.root` | `''` | 容器根目录，留空 = 没配，面板会引导填 |
 | `compose.binary` | `''` | podman-compose 路径，留空 = 用数据目录下 venv 的默认路径 |
@@ -528,7 +527,7 @@ LXC 的系统镜像缓存在别处，跟数据目录分开（2026-11-21 迁到�
 ## 自检
 
 ```bash
-node scripts/selfcheck.mjs      # 假 ctx 跑一遍 apply()：17 工具 / 1 提示词 / 1 前缀
+node scripts/selfcheck.mjs      # 假 ctx 跑一遍 apply()：36 工具 / 1 提示词 / 1 前缀
 node scripts/livecheck.mjs      # 起临时端口打真 podman + 真 helper，只发 GET
 node scripts/writetest.mjs      # Podman：临时容器走完整生命周期（含待确认删除），结束自动清理
 node scripts/lxc-smoke.mjs      # LXC：启动/详情/日志/改网卡/改启动项/停止/删除，容器名必须 cm-smoke 开头
@@ -536,6 +535,7 @@ node scripts/lxc-smoke.mjs --with-create   # 同上，但容器由脚本自己�
 DSH_HOME=/tmp/cm-smoke node scripts/smoke-compose.mjs    # compose 全链路：建项目 → up → 端口 → 改端口重建 → 日志 → down
 DSH_HOME=/tmp/cm-smoke node scripts/smoke-terminal.mjs   # 静态资源 + WS 终端：建容器 → 连上 → 里面 echo → 删掉
 node scripts/smoke-lxc-extras.mjs                        # LXC 快照 / 克隆 / 挂载点，直接打 helper socket，需要 root
+node scripts/devserver.mjs      # 本机独立开发预览（仅监听 127.0.0.1:3085，监听 src/ 自动重建）
 ```
 
 单元测试在 `test/` 下：`npm test`（= `node --test test/*.test.mjs`）。测试已纳入版本库，CI 会同时执行
@@ -597,30 +597,32 @@ lib/
   drivers/
     podman.js    本机 / ssh Podman
     lxc.js       经 root helper 的 unix socket
-src/client/             浏览器半模块源码（ESM + React.createElement，由 esbuild 打包）
+src/client/             浏览器半 ESM 模块源码（runtime / format / ui / panel / podman / lxc / host-net / ops / forms / container-config）
 src/client.css          面板样式源文件
 src/client-messages.json 界面英文文案映射
-client.js               构建产物（由 npm run build:client 生成）
+client.js               构建产物（由 esbuild 打包生成，经 npm run build:client 更新）
 vendor/          xterm.js / addon-fit / yaml（运行时不联网）
 helper/
   dsh-lxcd.mjs       root 服务：白名单动作、只有 JSON over HTTP
   net-config.mjs     lxc.net.* 解析/生成
   dsh-lxcd.service
   install-helper.sh
-scripts/         selfcheck / livecheck / writetest / lxc-smoke / smoke-compose / smoke-terminal
+scripts/         devserver / build-client / selfcheck / livecheck / writetest / lxc-smoke / smoke-compose / smoke-terminal
 docs/design.md   分层、状态机、安全边界、决策记录
 ```
 
-## 前端构建
+## 前端构建与本地预览
 
-`client.js` 是生成产物，直接编辑会在下次构建时被覆盖。样式与英文文案已拆到 `src/`：
+`client.js` 是生成产物，直接编辑会在下次构建时被覆盖。源码按领域拆在 `src/client/`，通过 `esbuild` 打包为单文件（`react` 保持外置，接入 DSH 的 `window.__ModuleLoader__`）：
 
 ```bash
-npm run build:client   # 从 src/ 生成 client.js
-npm run check:client   # 只校验产物与源码一致，不写文件
+npm ci                 # 安装 devDependencies（react / react-dom / esbuild）
+npm run build:client   # 从 src/ 打包生成 client.js
+npm run check:client   # 校验 client.js 与 src/ 字节一致，不写文件
+node scripts/devserver.mjs  # 无 DSH 时启动 127.0.0.1:3085 本地预览，监听 src/ 自动重建
 ```
 
-CI 会执行 `check:client`，避免出现“改了源码但忘了重新生成”。英文文案集中在 `src/client-messages.json`，
+CI 与 `prepack` 均会执行 `check:client`，避免提交或打包过期产物。英文文案集中在 `src/client-messages.json`，
 界面根据 `document.documentElement.lang` / `navigator.language` 自动切换；未知文案与技术标识保持原样。
 
 ## 第三方代码
