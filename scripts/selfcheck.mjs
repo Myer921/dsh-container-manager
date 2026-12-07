@@ -5,11 +5,12 @@
  * 不需要 DSH 在跑，也不会碰真实数据（数据目录指到临时目录）。
  */
 
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-process.env.DSH_CM_DIR = mkdtempSync(join(tmpdir(), 'cm-selfcheck-'))
+const tempDir = mkdtempSync(join(tmpdir(), 'cm-selfcheck-'))
+process.env.DSH_CM_DIR = tempDir
 
 const { apply, name } = await import('../lib/index.js')
 const { TOOL_ACCESS } = await import('../lib/authz.js')
@@ -60,8 +61,15 @@ const root = {
   },
 }
 
-apply(root, {})
-for (const dispose of cleanups) dispose()
+try {
+  apply(root, {})
+} finally {
+  try {
+    for (const dispose of cleanups) dispose()
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true })
+  }
+}
 
 const expectedTools = Object.keys(TOOL_ACCESS).sort()
 

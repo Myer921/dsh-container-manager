@@ -4,9 +4,7 @@
  * 用法：DSH_HOME=/tmp/cm-smoke node scripts/smoke-terminal.mjs
  */
 
-import { homedir } from 'node:os'
 import { createServer } from 'node:http'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 import { createApi } from '../lib/api.js'
@@ -17,10 +15,6 @@ import { createConfigStore, paths } from '../lib/config.js'
 import { createNodeRegistry } from '../lib/nodes.js'
 import { createPendingStore } from '../lib/pending.js'
 import { createTerminalService } from '../lib/terminal.js'
-
-const PROFILE_ROOT = process.env.CM_PROFILE_ROOT || join(homedir(), '.dsh-next/profiles/web')
-const requireProfile = createRequire(join(PROFILE_ROOT, 'package.json'))
-const WebSocket = requireProfile('ws')
 
 const home = process.env.DSH_HOME
 if (!home) {
@@ -39,7 +33,7 @@ const helperHint = () => 'hint'
 const registry = createNodeRegistry(configStore, { helperHint, lxc: { helperHint } })
 const compose = createComposeService({ configStore, registry, audit })
 const actions = createActions({ registry, configStore, pendings, audit, compose })
-const verify = () => ({ ok: true })
+const verify = () => ({ ok: true, principal: { kind: 'owner' } })
 const api = createApi({ registry, configStore, pendings, actions, audit, verify, helperHint, compose })
 const terminal = createTerminalService({ registry, verify })
 
@@ -94,7 +88,7 @@ try {
   console.log('xterm.css 200；穿越请求被挡（404）')
 
   console.log('\n=== 2. 起一个临时容器 ===')
-  const created = await call('POST', '/containers', {
+  let created = await call('POST', '/containers', {
     node: 'local-podman',
     kind: 'podman',
     name: NAME,
@@ -102,20 +96,23 @@ try {
     command: ['sh', '-c', 'sleep 600'],
     label: 'dsh-cm-smoke=1',
   })
+  if (created.status === 200 && created.json?.data?.status === 'pending' && created.json?.data?.token) {
+    created = await call('POST', '/actions/confirm', { token: created.json.data.token })
+  }
   assert(created.status === 200, '创建容器返回 ' + created.status + '：' + created.text.slice(0, 300))
   console.log('已创建 ' + NAME)
 
   console.log('\n=== 3. WebSocket 终端 ===')
   const collected = []
   await new Promise((resolve, reject) => {
-    const socket = new WebSocket('ws://127.0.0.1:' + port + '/api/container-manager/terminal?node=local-podman&ref=' + NAME)
+    const socket = new globalThis.WebSocket('ws://127.0.0.1:' + port + '/api/container-manager/terminal?node=local-podman&ref=' + NAME)
     const timer = setTimeout(() => { try { socket.close() } catch {} ; reject(new Error('终端超时：没等到 HELLO-CM')) }, 40000)
-    socket.on('open', () => {
+    socket.addEventListener('open', () => {
       console.log('WS 已连上，等 ready…')
     })
-    socket.on('message', (raw) => {
+    socket.addEventListener('message', (event) => {
       let frame = null
-      try { frame = JSON.parse(String(raw)) } catch { return }
+      try { frame = JSON.parse(String(event.data)) } catch { return }
       if (frame.type === 'ready') {
         console.log('收到 ready（' + frame.ref + '），发命令')
         socket.send(JSON.stringify({ type: 'input', data: 'echo HELLO-CM-' + frame.ref + '\n' }))
@@ -135,7 +132,10 @@ try {
         }
       }
     })
-    socket.on('error', (error) => { clearTimeout(timer); reject(error) })
+    socket.addEventListener('error', (event) => {
+      clearTimeout(timer)
+      reject(event.error ?? new Error(event.message || 'WebSocket 连接失败'))
+    })
   })
   const transcript = collected.join('')
   assert(transcript.includes('HELLO-CM-' + NAME), '终端输出里没有命令结果')

@@ -11,8 +11,6 @@
 import { createServer } from 'node:http'
 import { connect } from 'node:net'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createActions } from '../lib/actions.js'
@@ -58,7 +56,7 @@ const api = createApi({
   pendings,
   actions,
   audit,
-  verify: () => ({ ok: true }),
+  verify: () => ({ ok: true, principal: { kind: 'owner' } }),
   helperHint,
   compose,
 })
@@ -236,8 +234,8 @@ try {
   failed = true
   console.error('\n失败：' + (error && error.stack ? error.stack : String(error)))
 } finally {
+  try { await compose.runDown(projectName, { principal: 'panel' }) } catch { /* 忽略 */ }
   cleanup()
-  try { await call('POST', '/compose/projects/' + projectName + '/down') } catch { /* 忽略 */ }
   server.close()
 }
 
