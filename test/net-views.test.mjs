@@ -14,10 +14,20 @@ import { fileURLToPath } from 'node:url'
  */
 
 import { readClientSource } from './helpers/client-source.mjs'
+import {
+  ConnectionCreateForm,
+  ConnectionEditor,
+  DiagnosePane,
+  FirewallPane,
+  HostDnsView,
+  HostInterfacesView,
+  HostRoutesView,
+} from '../src/client/host-net.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PROFILE_ROOT = process.env.CM_PROFILE_ROOT || '/home/icecat/.dsh-next/profiles/web'
 const CLIENT = readClientSource()
+globalThis.document = { documentElement: { lang: 'zh-CN' } }
 
 const selfRequire = createRequire(import.meta.url)
 let React
@@ -30,28 +40,6 @@ try {
   React = fallback('react')
   ;({ renderToStaticMarkup } = fallback('react-dom/server'))
 }
-
-/** 把一段顶层函数源码连同它依赖的同文件函数一起装进沙箱。 */
-function build(names, extra) {
-  const source = names.map((name) => {
-    const match = new RegExp(`(?:^|\\n)(?:export )?function ${name}\\(`).exec(CLIENT)
-    assert.ok(match, 'src/client 里找不到函数 ' + name)
-    const start = match.index + (match[0].startsWith('\n') ? 1 : 0)
-    const rest = CLIENT.slice(start + match[0].length)
-    const nextMatch = /\n(?:export )?(?:const |let |class |async function |function )/.exec(rest)
-    const chunk = nextMatch ? CLIENT.slice(start, start + match[0].length + nextMatch.index) : CLIENT.slice(start)
-    return chunk.replace(/^export /, '')
-  }).join('\n')
-  const keys = Object.keys(extra)
-  const factory = new Function('React', 'h', ...keys, source + '\nreturn { ' + names.join(', ') + ' }')
-  return factory(React, React.createElement, ...keys.map((key) => extra[key]))
-}
-
-const Dot = ({ tone }) => React.createElement('span', { 'data-tone': tone ?? '' })
-const sizeText = (bytes) => (bytes >= 1024 ? (bytes / 1024).toFixed(1) + ' KB' : String(bytes) + ' B')
-const downloadText = () => {}
-const jget = async () => ({ ok: true, tables: [], raw: '' })
-const jpost = async () => ({})
 
 const hostNet = {
   problem: null,
@@ -96,7 +84,6 @@ const hostNet = {
 }
 
 test('HostInterfacesView：网卡、地址、流量都渲染出来', () => {
-  const { HostInterfacesView } = build(['HostInterfacesView'], { Dot, sizeText, jpost })
   const html = renderToStaticMarkup(React.createElement(HostInterfacesView, {
     hostNet,
     busy: false,
@@ -112,7 +99,6 @@ test('HostInterfacesView：网卡、地址、流量都渲染出来', () => {
 })
 
 test('HostInterfacesView：读不到时给原因，不空白', () => {
-  const { HostInterfacesView } = build(['HostInterfacesView'], { Dot, sizeText, jpost })
   const html = renderToStaticMarkup(React.createElement(HostInterfacesView, {
     hostNet: { data: null, problem: 'ECONNREFUSED' },
     busy: false,
@@ -122,7 +108,6 @@ test('HostInterfacesView：读不到时给原因，不空白', () => {
 })
 
 test('HostRoutesView：路由表的五列都在', () => {
-  const { HostRoutesView } = build(['HostRoutesView'], {})
   const html = renderToStaticMarkup(React.createElement(HostRoutesView, { hostNet }))
   assert.match(html, /default/)
   assert.match(html, /192\.0\.2\.1/)
@@ -132,7 +117,6 @@ test('HostRoutesView：路由表的五列都在', () => {
 })
 
 test('HostDnsView：resolv.conf 与改 DNS 表单', () => {
-  const { HostDnsView } = build(['HostDnsView', 'ConnectionDnsForm'], {})
   const html = renderToStaticMarkup(React.createElement(HostDnsView, {
     hostNet,
     busy: false,
@@ -145,13 +129,11 @@ test('HostDnsView：resolv.conf 与改 DNS 表单', () => {
 })
 
 test('FirewallPane：加载态能渲染，不炸', () => {
-  const { FirewallPane } = build(['FirewallPane'], { jget, downloadText })
   const html = renderToStaticMarkup(React.createElement(FirewallPane, {}))
   assert.match(html, /读 nft 规则中/)
 })
 
 test('DiagnosePane：表单与提示都在', () => {
-  const { DiagnosePane } = build(['DiagnosePane'], { Dot, jpost })
   const html = renderToStaticMarkup(React.createElement(DiagnosePane, {}))
   assert.match(html, /连通性诊断/)
   assert.match(html, /data-cm-formrow/)
@@ -172,7 +154,6 @@ test('网络分家：容器网络跟页面走，宿主那几个在「宿主网�
 })
 
 test('HostInterfacesView：连接行带编辑按钮，网卡行能点开', () => {
-  const { HostInterfacesView } = build(['HostInterfacesView'], { Dot, sizeText, jpost })
   const html = renderToStaticMarkup(React.createElement(HostInterfacesView, {
     hostNet,
     busy: false,
@@ -186,7 +167,6 @@ test('HostInterfacesView：连接行带编辑按钮，网卡行能点开', () =>
 })
 
 test('HostInterfacesView：邻居表跟着网卡展开', () => {
-  const { HostInterfacesView } = build(['HostInterfacesView'], { Dot, sizeText, jpost })
   const withNeighbors = {
     problem: null,
     data: Object.assign({}, hostNet.data, {
@@ -207,15 +187,7 @@ test('HostInterfacesView：邻居表跟着网卡展开', () => {
   assert.match(html, /\+/, '网卡行要有展开标记')
 })
 
-const { field } = build(['field'], {})
-const CONNECTION_TYPE_CHOICES = [
-  ['bridge', '网桥'], ['bond', '链路聚合'], ['vlan', 'VLAN'],
-  ['wireguard', 'WireGuard'], ['ethernet', '以太网'], ['macvlan', 'macvlan'],
-  ['dummy', '虚拟接口（dummy）'],
-]
-
 test('ConnectionEditor：没数据时是加载态，不炸', () => {
-  const { ConnectionEditor } = build(['ConnectionEditor'], { jget, jpost, sizeText, field })
   const html = renderToStaticMarkup(React.createElement(ConnectionEditor, {
     name: 'Ethernet connection 1',
     busy: false,
@@ -226,7 +198,6 @@ test('ConnectionEditor：没数据时是加载态，不炸', () => {
 })
 
 test('ConnectionCreateForm：类型选择与必填校验都在', () => {
-  const { ConnectionCreateForm } = build(['ConnectionCreateForm'], { jpost, field, CONNECTION_TYPE_CHOICES })
   const html = renderToStaticMarkup(React.createElement(ConnectionCreateForm, {
     busy: false,
     run: () => {},

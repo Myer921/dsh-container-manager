@@ -17,11 +17,10 @@ function cssBlock() {
 }
 
 function pane() {
-  const start = CLIENT.indexOf('\nfunction TerminalPane({ nodeId, name }) {')
+  const start = CLIENT.indexOf('export function TerminalPane({ nodeId, name }) {')
   assert.ok(start >= 0, '找不到 TerminalPane')
-  const end = CLIENT.indexOf('\nfunction ', start + 10)
-  assert.ok(end > start, 'TerminalPane 后面应还有别的函数')
-  return CLIENT.slice(start + 1, end)
+  const end = CLIENT.indexOf('\nexport function ', start + 10)
+  return end > start ? CLIENT.slice(start, end) : CLIENT.slice(start)
 }
 
 test('字号可调且落在合理区间，默认 13', () => {

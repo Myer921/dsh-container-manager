@@ -2,12 +2,14 @@ import React from 'react'
 import MESSAGES from '../client-messages.json' with { type: 'json' }
 
 const rawH = React.createElement
-const locale = String((typeof document !== 'undefined' && document.documentElement && document.documentElement.lang)
-  || (typeof navigator !== 'undefined' && navigator.language) || 'zh-CN').toLowerCase()
-const isEnglish = locale.startsWith('en')
+function isEnglish() {
+  const locale = String((typeof document !== 'undefined' && document.documentElement && document.documentElement.lang)
+    || (typeof navigator !== 'undefined' && navigator.language) || 'zh-CN').toLowerCase()
+  return locale.startsWith('en')
+}
 
 export const t = value => {
-  if (!isEnglish || typeof value !== 'string') return value
+  if (!isEnglish() || typeof value !== 'string') return value
   return Object.hasOwn(MESSAGES, value) ? MESSAGES[value] : value
 }
 const translateChild = value => {
