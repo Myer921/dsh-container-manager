@@ -27,9 +27,6 @@ var __cmPlugin = (() => {
     default: () => index_default
   });
 
-  // dsh-react:react
-  var react_default = __dshRequire("react");
-
   // src/client.css
   var client_default = `
 /* ══════════════════════════════════════════════════════════
@@ -862,6 +859,9 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     animation-iteration-count:1!important;scroll-behavior:auto!important;}
 }
 `;
+
+  // dsh-react:react
+  var react_default = __dshRequire("react");
 
   // src/client-messages.json
   var client_messages_default = {
@@ -1880,14 +1880,6 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
   }
   var JOB_SINK = { open: () => {
   } };
-  function noteJobResult2(result) {
-    if (!result || result.status !== "job" || !result.job) return null;
-    try {
-      JOB_SINK.open();
-    } catch {
-    }
-    return result.message || "已入队：" + (result.job.label || result.job.id);
-  }
   async function jpost(path, payload) {
     const res = await fetch(API + path, {
       method: "POST",
@@ -1967,17 +1959,17 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
   function containerIps(container) {
     return (container.networks ?? []).map((network) => network.ip).filter(Boolean);
   }
-  var CPU_HISTORY = /* @__PURE__ */ new Map();
+  var CPU_HISTORY2 = /* @__PURE__ */ new Map();
   var CPU_SAMPLES = 3;
   function pushCpuSamples(byNode) {
     for (const [nodeId, value] of byNode) {
       const rows = value && Array.isArray(value.containers) ? value.containers : [];
       for (const row of rows) {
         const key = nodeId + "/" + row.name;
-        const series = CPU_HISTORY.get(key) || [];
+        const series = CPU_HISTORY2.get(key) || [];
         series.push(Number(row.cpuPercent) || 0);
         while (series.length > CPU_SAMPLES) series.shift();
-        CPU_HISTORY.set(key, series);
+        CPU_HISTORY2.set(key, series);
       }
     }
   }
@@ -2040,13 +2032,6 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     } catch {
     }
   }
-  function stampName(containerName) {
-    const now = /* @__PURE__ */ new Date();
-    const pad = (value) => String(value).padStart(2, "0");
-    const day = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
-    const time = pad(now.getHours()) + pad(now.getMinutes());
-    return "local/" + String(containerName || "container") + ":" + day + "-" + time;
-  }
   var JOB_STATE_TEXT = {
     queued: "排队",
     running: "跑着",
@@ -2076,74 +2061,6 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       if (value >= size && value % size === 0) return value / size + suffix;
     }
     return String(value);
-  }
-  function cpusetCount(text) {
-    const raw = String(text ?? "").trim();
-    if (!raw) return "";
-    let total = 0;
-    for (const part of raw.split(",")) {
-      const piece = part.trim();
-      if (!piece) continue;
-      if (piece.includes("-")) {
-        const bounds = piece.split("-").map((item) => Number(item));
-        if (Number.isFinite(bounds[0]) && Number.isFinite(bounds[1]) && bounds[1] >= bounds[0]) total += bounds[1] - bounds[0] + 1;
-      } else if (Number.isFinite(Number(piece))) {
-        total += 1;
-      }
-    }
-    return total > 0 ? String(total) : "";
-  }
-  function humanBytes2(bytes) {
-    if (bytes === "" || bytes === null || bytes === void 0) return "";
-    const value = Number(bytes);
-    if (!Number.isFinite(value) || value < 0) return "";
-    if (value >= 1024 ** 3) return (value / 1024 ** 3).toFixed(1).replace(/\.0$/, "") + "g";
-    if (value >= 1024 ** 2) return Math.round(value / 1024 ** 2) + "m";
-    if (value >= 1024) return Math.round(value / 1024) + "k";
-    return String(value);
-  }
-  function cpuQuotaFromMax(text) {
-    const parts = String(text ?? "").trim().split(/\s+/);
-    if (parts.length < 2) return "";
-    const quota = Number(parts[0]);
-    const period = Number(parts[1]);
-    if (!Number.isFinite(quota) || !Number.isFinite(period) || period <= 0) return "";
-    return String(Math.round(quota / period * 100) / 100);
-  }
-  function ioWeightValue(text) {
-    const match = /default\s+(\d+)/.exec(String(text ?? ""));
-    return match ? match[1] : "";
-  }
-  function draftFrom(container, detail) {
-    const d = detail || {};
-    const portsText = (d.ports || []).filter((item) => item && item.hostPort).map((item) => (item.hostIp ? item.hostIp + ":" : "") + item.hostPort + ":" + item.containerPort + (item.protocol && item.protocol !== "tcp" ? "/" + item.protocol : "")).join("\n");
-    const volumesText = (d.mounts || []).filter((item) => item && item.source && item.destination).map((item) => item.source + ":" + item.destination + (item.rw === false ? ":ro" : "")).join("\n");
-    const envText = Array.isArray(d.envKeys) ? d.envKeys.map((key) => key + "=").join("\n") : "";
-    const draft = {
-      at: Date.now(),
-      nodeId: container.nodeId,
-      name: "",
-      image: d.image || container.image || "",
-      network: d.networks && d.networks.length === 1 ? d.networks[0].name : "",
-      portsText,
-      envText,
-      volumesText,
-      commandText: Array.isArray(d.command) ? d.command.join(" ") : "",
-      restart: d.restartPolicy && d.restartPolicy.Name && d.restartPolicy.Name !== "no" ? d.restartPolicy.Name : "no",
-      memory: d.limits && d.limits.memory ? formatBytesShort2(d.limits.memory) : "",
-      cpus: d.limits && d.limits.cpus ? String(d.limits.cpus) : ""
-    };
-    if (container.runtime === "lxc" || d.nics && d.nics.length > 0) {
-      const nic = (d.nics || [])[0];
-      draft.distro = container.template ? String(container.template).split("/")[0] : void 0;
-      draft.release = container.template ? String(container.template).split("/")[1] : void 0;
-      draft.arch = container.template ? String(container.template).split("/")[2] : void 0;
-      draft.lxcNet = nic && nic.link ? nic.link : "lxcbr0";
-      draft.ipMode = nic && nic.ipv4 && nic.ipv4.address ? "static" : "dhcp";
-      draft.ipAddress = nic && nic.ipv4 && nic.ipv4.address ? nic.ipv4.address : "";
-      draft.autostart = Boolean(d.autostart);
-    }
-    return draft;
   }
   var SECRET_ENV_KEY = /(SECRET|KEY|PASS|TOKEN|PWD|AUTH|CREDENTIAL)/i;
   var NOT_SECRET_KEY = /(_EXPIRY|_TTL|_TIMEOUT|_MS|_SECONDS?|_COUNT|_LEN|_LENGTH|_SIZE|_URL|_URI|_MODE|_ENABLED|_ENABLE|_TYPE|_NAME|_PATH|_PORT|_HOST|_FILE|_DIR|_MAX|_MIN|_AGE|_AT|_INTERVAL|_RETRY)$/i;
@@ -2281,10 +2198,6 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     return "00:16:3e:" + tail.join(":");
   }
   var MAC_RE = /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/;
-  function macSwapText(swaps) {
-    if (!Array.isArray(swaps) || swaps.length === 0) return "";
-    return "　MAC 撞车已自动避让：" + swaps.map((one) => one.from + " 归 " + one.owner + "，换成 " + one.to).join("；") + "。";
-  }
   var FILE_VIEW_LIMIT = 8 * 1024 * 1024;
   function fileParentOf(path) {
     if (!path || path === "/") return "/";
@@ -2783,2304 +2696,6 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       h("path", { d: "M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z" }),
       h("path", { d: "M4 7.5 12 12l8-4.5M12 12v9" }),
       h("circle", { cx: 19.2, cy: 5.2, r: 2.2, fill: "var(--dsw-alias-state-success-primary,#22c55e)", stroke: "none" })
-    );
-  }
-
-  // src/client/podman.js
-  var COMPOSE_REFRESH_MS = 12e3;
-  function SecretsPane({ nodeId, onToast }) {
-    const [data, setData] = react_default.useState(null);
-    const [error, setError] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [draftName, setDraftName] = react_default.useState("");
-    const [draftValue, setDraftValue] = react_default.useState("");
-    const [removing, setRemoving] = react_default.useState("");
-    const load = react_default.useCallback(async () => {
-      setBusy(true);
-      setError("");
-      try {
-        setData(await jget("/secrets?node=" + encodeURIComponent(nodeId)));
-      } catch (err) {
-        setData(null);
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        setBusy(false);
-      }
-    }, [nodeId]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function create() {
-      const name = draftName.trim();
-      if (!name || !draftValue) return;
-      setError("");
-      try {
-        await jpost("/secrets/create", { node: nodeId, name, value: draftValue });
-        setDraftName("");
-        setDraftValue("");
-        if (onToast) onToast("建好了 " + name);
-        load();
-      } catch (err) {
-        setError("建不了：" + (err && err.message ? err.message : String(err)));
-      }
-    }
-    async function remove(name) {
-      setError("");
-      try {
-        await jpost("/secrets/delete", { node: nodeId, name });
-        setRemoving("");
-        if (onToast) onToast("删掉了 " + name);
-        load();
-      } catch (err) {
-        setError("删不掉：" + (err && err.message ? err.message : String(err)));
-      }
-    }
-    const items = data && Array.isArray(data.items) ? data.items : [];
-    return h(
-      "div",
-      { "data-cm-secrets": "" },
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "Podman secret"),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginTop: "4px" } },
-          "值写完就再也读不回来（podman 本身不给回读），所以这里只列名字。挂到容器上用 --secret 名字。"
-        ),
-        h(
-          "div",
-          { "data-cm-formrow": "", style: { marginTop: "10px" } },
-          h("input", {
-            "data-cm-input": "",
-            value: draftName,
-            placeholder: "名字，例如 db-password",
-            onChange: (event) => setDraftName(event.target.value)
-          }),
-          h("input", {
-            "data-cm-input": "",
-            type: "password",
-            value: draftValue,
-            placeholder: "值（只在这台浏览器里待一会）",
-            onChange: (event) => setDraftValue(event.target.value)
-          }),
-          h("button", {
-            "data-cm-btn": "",
-            "data-primary": "",
-            disabled: busy || !draftName.trim() || !draftValue,
-            onClick: create
-          }, "建")
-        ),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "4px" } },
-          "新建只从面板走：AI 那边（container_secret）会被明确拒绝，密钥不该经过模型。"
-        )
-      ),
-      error ? h("div", { "data-cm-warn": "" }, error) : null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        busy && !data ? h("div", { "data-cm-dim": "" }, "读…") : null,
-        items.length === 0 && data ? h("div", { "data-cm-dim": "" }, "还没有 secret。") : null,
-        items.map((item) => h(
-          "div",
-          { key: item.id || item.name, "data-cm-srow": "" },
-          h(
-            "div",
-            { "data-cm-grow": "" },
-            h("div", { "data-cm-qname": "" }, item.name),
-            h(
-              "div",
-              { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-              [item.driver, "建 " + item.createdAt, item.updatedAt && item.updatedAt !== item.createdAt ? "改 " + item.updatedAt : ""].filter(Boolean).join(" · ")
-            )
-          ),
-          removing === item.name ? h(
-            "span",
-            { "data-cm-facts": "" },
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", "data-danger": "", onClick: () => remove(item.name) }, "真删"),
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => setRemoving("") }, "算了")
-          ) : h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => setRemoving(item.name) }, "删")
-        ))
-      )
-    );
-  }
-  var QUADLET_SAMPLE = [
-    "[Unit]",
-    "Description=demo container",
-    "",
-    "[Container]",
-    "Image=docker.io/library/alpine:3.22",
-    "PublishPort=8080:80",
-    "Volume=demo-data.volume:/data",
-    "",
-    "[Install]",
-    "WantedBy=default.target"
-  ].join("\n");
-  function PodsPane({ nodeId, onToast, onPending }) {
-    const [pods, setPods] = react_default.useState([]);
-    const [error, setError] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [name, setName] = react_default.useState("");
-    const [share, setShare] = react_default.useState("");
-    const load = react_default.useCallback(async () => {
-      if (!nodeId) return;
-      try {
-        setPods(await jget("/pods?node=" + encodeURIComponent(nodeId)));
-        setError("");
-      } catch (err) {
-        setError(err && err.message ? err.message : String(err));
-      }
-    }, [nodeId]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function act(action, podName) {
-      setBusy(true);
-      setError("");
-      try {
-        const result = await jpost("/pods/action", { node: nodeId, name: podName, action });
-        if (result && result.status === "pending") {
-          if (onPending) onPending();
-          if (onToast) onToast("删除 Pod 已挂起，去待确认里点一下");
-        } else {
-          if (onToast) onToast("Pod " + podName + "：" + action + " 完成");
-          await load();
-        }
-      } catch (err) {
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function create() {
-      if (!name.trim()) {
-        setError("先填 Pod 名。");
-        return;
-      }
-      setBusy(true);
-      setError("");
-      try {
-        await jpost("/pods", { node: nodeId, name: name.trim(), share: share.trim() });
-        setName("");
-        setShare("");
-        if (onToast) onToast("Pod 已创建");
-        await load();
-      } catch (err) {
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        setBusy(false);
-      }
-    }
-    return h(
-      "div",
-      { "data-cm-quadlet": "" },
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "Podman Pod"),
-        h("div", { "data-cm-dim": "" }, "Pod 让一组容器共享网络、PID 等 namespace。当前 compose 路径仍固定 --in-pod=false。"),
-        h(
-          "div",
-          { "data-cm-formrow": "", style: { marginTop: "8px" } },
-          field("Pod 名", h("input", { "data-cm-input": "", value: name, onChange: (event) => setName(event.target.value) })),
-          field("共享 namespace（可选）", h("input", { "data-cm-input": "", value: share, placeholder: "net,pid", onChange: (event) => setShare(event.target.value) }))
-        ),
-        h(
-          "div",
-          { "data-cm-actions": "" },
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !nodeId, onClick: create }, busy ? "处理中…" : "创建 Pod"),
-          h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新")
-        )
-      ),
-      error ? h("div", { "data-cm-warn": "" }, error) : null,
-      pods.length === 0 ? h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "还没有 Pod。")) : h(
-        "div",
-        { "data-cm-card": "" },
-        pods.map((pod) => h(
-          "div",
-          { key: pod.id || pod.name, "data-cm-qrow": "" },
-          h("span", { "data-cm-dot": "", ...pod.state === "running" ? { "data-on": "" } : { "data-off": "" } }),
-          h(
-            "div",
-            { "data-cm-grow": "" },
-            h("div", { "data-cm-qname": "" }, pod.name),
-            h("div", { "data-cm-dim": "", "data-cm-qmeta": "" }, [pod.status, pod.containers + " 个容器", pod.infraId ? "infra " + pod.infraId.slice(0, 12) : ""].filter(Boolean).join(" · "))
-          ),
-          h(
-            "span",
-            { "data-cm-facts": "" },
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("start", pod.name) }, "启动"),
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("stop", pod.name) }, "停止"),
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", "data-danger": "", disabled: busy, onClick: () => act("remove", pod.name) }, "删除")
-          )
-        ))
-      )
-    );
-  }
-  function QuadletPane({ nodeId, onToast }) {
-    const [data, setData] = react_default.useState(null);
-    const [error, setError] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const load = react_default.useCallback(async () => {
-      setBusy(true);
-      setError("");
-      try {
-        setData(await jget("/quadlets?node=" + encodeURIComponent(nodeId)));
-      } catch (err) {
-        setData(null);
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        setBusy(false);
-      }
-    }, [nodeId]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function act(op, unit) {
-      setError("");
-      try {
-        const result = await jpost("/quadlets/" + op, { node: nodeId, unit });
-        if (onToast) onToast(result && result.unit ? "已 " + op + " " + result.unit : "unit 已重新生成");
-        load();
-      } catch (err) {
-        setError(err && err.message ? err.message : String(err));
-      }
-    }
-    if (error && !data) {
-      return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, error));
-    }
-    if (!data) return h("div", { "data-cm-dim": "" }, busy ? "读 quadlet 目录…" : "还没有数据。");
-    const supported = data.supported === true;
-    const items = Array.isArray(data.items) ? data.items : [];
-    const dirs = Array.isArray(data.dirs) ? data.dirs : [];
-    const head = h(
-      "div",
-      { "data-cm-card": "" },
-      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "Quadlet"),
-      h(
-        "div",
-        { "data-cm-dim": "" },
-        supported ? "systemd 管的容器定义。改完文件要「重新生成」才生效。" : "这台机还用不了 Quadlet。"
-      ),
-      supported ? h(
-        "div",
-        { "data-cm-facts": "", style: { marginTop: "8px", justifyContent: "flex-start" } },
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => act("reload") }, "重新生成 unit"),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, busy ? "读…" : "刷新")
-      ) : h("div", { "data-cm-hintbox": "", style: { marginTop: "8px" } }, data.reason || ""),
-      h("div", { "data-cm-dim": "", style: { marginTop: "6px" } }, "目录：" + dirs.join("  /  ")),
-      supported ? null : h(
-        "details",
-        { "data-cm-dsec": "", style: { marginTop: "10px" } },
-        h("summary", {}, "Quadlet 文件长这样（Podman 4.4+ 才有生成器）"),
-        h("pre", { "data-cm-dout": "" }, QUADLET_SAMPLE)
-      )
-    );
-    if (!supported || items.length === 0) {
-      return h(
-        "div",
-        { "data-cm-quadlet": "" },
-        head,
-        supported ? h(
-          "div",
-          { "data-cm-card": "" },
-          h("div", { "data-cm-dim": "" }, "这些目录里还没有 quadlet 文件。")
-        ) : null,
-        error ? h("div", { "data-cm-warn": "" }, error) : null
-      );
-    }
-    return h(
-      "div",
-      { "data-cm-quadlet": "" },
-      head,
-      error ? h("div", { "data-cm-warn": "" }, error) : null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        items.map((item) => h(
-          "div",
-          { key: item.path, "data-cm-qrow": "" },
-          h("span", { "data-cm-dot": "", ...item.state && item.state.activeState === "active" ? { "data-on": "" } : item.state && item.state.loadState === "not-found" ? { "data-bad": "" } : { "data-off": "" } }),
-          h(
-            "div",
-            { "data-cm-grow": "" },
-            h(
-              "div",
-              { "data-cm-qname": "" },
-              item.unit,
-              h(
-                "span",
-                { "data-cm-dim": "", style: { marginLeft: "8px" } },
-                item.state ? item.state.activeState + " / " + item.state.loadState : "状态问不到"
-              )
-            ),
-            h(
-              "div",
-              { "data-cm-dim": "", "data-cm-qmeta": "" },
-              [
-                item.file,
-                item.image || "",
-                item.pod ? "pod " + item.pod : "",
-                item.publish && item.publish.length ? item.publish.join(" ") : ""
-              ].filter(Boolean).join(" · ")
-            )
-          ),
-          supported ? h(
-            "span",
-            { "data-cm-facts": "" },
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("start", item.unit) }, "启动"),
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("stop", item.unit) }, "停止")
-          ) : null
-        ))
-      )
-    );
-  }
-  function ProjectsPane({ onOpenContainer, onPending }) {
-    const [data, setData] = react_default.useState(null);
-    const [runtime, setRuntime] = react_default.useState(null);
-    const [error, setError] = react_default.useState(null);
-    const [loading, setLoading] = react_default.useState(true);
-    const [busy, setBusy] = react_default.useState(false);
-    const [toast, setToast] = react_default.useState(null);
-    const [selected, setSelected] = react_default.useState(null);
-    const [detail, setDetail] = react_default.useState(null);
-    const [tab, setTab] = react_default.useState("services");
-    const [rootDraft, setRootDraft] = react_default.useState("");
-    const [portTarget, setPortTarget] = react_default.useState(null);
-    const [recreateTarget, setRecreateTarget] = react_default.useState("");
-    const alive = react_default.useRef(true);
-    const rootTouched = react_default.useRef(false);
-    const refresh = react_default.useCallback(async () => {
-      try {
-        const list = await jget("/compose/projects");
-        if (!alive.current) return;
-        setData(list);
-        setError(null);
-        if (!rootTouched.current) setRootDraft(list && list.layout ? list.layout.root || "" : "");
-      } catch (e) {
-        if (!alive.current) return;
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        if (alive.current) setLoading(false);
-      }
-      try {
-        const rt = await jget("/compose/runtime");
-        if (alive.current) setRuntime(rt);
-      } catch {
-        if (alive.current) setRuntime(null);
-      }
-    }, []);
-    react_default.useEffect(() => {
-      alive.current = true;
-      refresh();
-      let timer = null;
-      const tick = () => {
-        timer = setTimeout(() => {
-          if (document.hidden) {
-            tick();
-            return;
-          }
-          refresh().then(tick, tick);
-        }, COMPOSE_REFRESH_MS);
-      };
-      timer = setTimeout(tick, COMPOSE_REFRESH_MS);
-      return () => {
-        alive.current = false;
-        if (timer) clearTimeout(timer);
-      };
-    }, [refresh]);
-    react_default.useEffect(() => {
-      if (!toast) return void 0;
-      const timer = setTimeout(() => setToast(null), 6e3);
-      return () => clearTimeout(timer);
-    }, [toast]);
-    const openProject = async (name) => {
-      setSelected(name);
-      setTab("services");
-      setPortTarget(null);
-      setDetail(null);
-      try {
-        const value = await jget("/compose/projects/" + encodeURIComponent(name));
-        if (alive.current) setDetail(value);
-      } catch (e) {
-        if (alive.current) setToast({ bad: true, text: "读项目详情失败：" + (e && e.message ? e.message : String(e)) });
-      }
-    };
-    const reloadDetail = async (name) => {
-      const target = name || selected;
-      if (!target) return;
-      try {
-        const value = await jget("/compose/projects/" + encodeURIComponent(target));
-        if (alive.current) setDetail(value);
-      } catch {
-      }
-    };
-    async function act(promise, successText) {
-      setBusy(true);
-      try {
-        const result = await promise;
-        if (result && result.status === "pending") {
-          setToast("已挂起，在下面「待确认」里点一次才执行：" + (result.message || result.summary || ""));
-          if (onPending) onPending();
-        } else if (result && result.ok === false) {
-          setToast({ bad: true, text: (result.message || "没成功") + (result.hint ? " " + result.hint : "") });
-        } else if (successText) {
-          setToast(successText);
-        }
-        await refresh();
-        await reloadDetail();
-        return result;
-      } catch (e) {
-        setToast({ bad: true, text: e && e.message ? e.message : String(e) });
-        return null;
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function saveRoot() {
-      const value = rootDraft.trim();
-      if (!value) return;
-      setBusy(true);
-      try {
-        const saved = await jpost("/config", { compose: { root: value } });
-        rootTouched.current = false;
-        setToast("根目录已保存：" + value + "（podman/ 与 lxc/ 会在下面自动出现）");
-        if (saved && saved.layout && saved.layout.problem) {
-          setToast({ bad: true, text: "目录建不了：" + (saved.layout.problem.detail || "") + (saved.layout.problem.hint ? " — " + saved.layout.problem.hint : "") });
-        }
-        await refresh();
-      } catch (e) {
-        setToast({ bad: true, text: e && e.message ? e.message : String(e) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    function projectName(project) {
-      return project && (project.name || project.projectName) || "";
-    }
-    function projectPorts(project) {
-      const ports = [];
-      for (const service of project.services || []) {
-        for (const port of service.expectedPorts || []) {
-          if (port && port.raw) ports.push(port.raw);
-        }
-      }
-      return ports;
-    }
-    const projects = data && Array.isArray(data.projects) ? data.projects : [];
-    const orphans = data && Array.isArray(data.orphans) ? data.orphans : [];
-    const leftChildren = [];
-    leftChildren.push(h(
-      "div",
-      { key: "root", "data-cm-search": "", style: { display: "flex", gap: "6px" } },
-      h("input", {
-        key: "root-input",
-        placeholder: "容器根目录（如 /opt/dsh-container）",
-        value: rootDraft,
-        onChange: (event) => {
-          rootTouched.current = true;
-          setRootDraft(event.target.value);
-        },
-        onKeyDown: (event) => {
-          if (event.key === "Enter") saveRoot();
-        }
-      }),
-      h("button", {
-        key: "root-save",
-        "data-cm-btn": "",
-        disabled: busy || !rootDraft.trim(),
-        onClick: saveRoot
-      }, "存")
-    ));
-    if (selected && detail) {
-      leftChildren.push(h(
-        "div",
-        { key: "back", "data-cm-search": "", style: { display: "flex", gap: "6px" } },
-        h("button", { key: "back-btn", "data-cm-btn": "", onClick: () => {
-          setSelected(null);
-          setDetail(null);
-          setTab("services");
-        } }, "← 全部项目")
-      ));
-    }
-    const rows = [];
-    for (const project of projects) {
-      const name = projectName(project);
-      const running = project.counts ? project.counts.running : 0;
-      const total = project.counts ? project.counts.total : 0;
-      const ports = projectPorts(project);
-      rows.push(h(
-        "button",
-        {
-          key: "p-" + name,
-          "data-cm-projcard": "",
-          ...selected === name ? { "data-on": "" } : {},
-          onClick: () => openProject(name)
-        },
-        h(
-          "div",
-          { "data-cm-line": "" },
-          h(Dot, { tone: project.broken ? "warn" : running > 0 ? "on" : "off" }),
-          h("strong", null, name),
-          h("div", { "data-cm-grow": "" }),
-          h("span", {
-            "data-cm-tag": "",
-            ...project.broken ? { "data-bad": "" } : running > 0 ? { "data-ok": "" } : {}
-          }, project.broken ? "读不了" : running + "/" + total)
-        ),
-        h(
-          "div",
-          { key: "meta", "data-cm-dim": "", style: { marginTop: "4px", fontSize: "var(--cm-f-xs)" } },
-          project.broken ? project.problem || "compose 文件有问题" : [project.fileName, project.stale ? "文件比容器新" : null].filter(Boolean).join(" · ")
-        ),
-        ports.length > 0 ? h(
-          "div",
-          { key: "ports", "data-cm-dim": "", style: { marginTop: "2px", fontSize: "var(--cm-f-xs)", wordBreak: "break-all" } },
-          ports.slice(0, 5).join("  ") + (ports.length > 5 ? "  …" : "")
-        ) : null
-      ));
-    }
-    if (rows.length === 0) {
-      rows.push(h(
-        "div",
-        { key: "no-project", "data-cm-hintbox": "" },
-        loading ? "读取中…" : "这个目录下还没有 compose 项目。建一个子目录，把 docker-compose.yml 放进去就会出现在这里。"
-      ));
-    }
-    leftChildren.push(h("div", { key: "scroll", "data-cm-scroll": "" }, ...rows));
-    if (orphans.length > 0) {
-      leftChildren.push(h(
-        "div",
-        { key: "orphans", "data-cm-group": "", style: { borderTop: "1px solid var(--cm-line)" } },
-        h("div", { "data-cm-ghead": "" }, "未分组容器"),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { padding: "0 6px 6px", fontSize: "var(--cm-f-xs)" } },
-          orphans.length + " 个容器不属于任何项目（手工 podman run 的）。"
-        ),
-        ...orphans.slice(0, 8).map((item) => h(
-          "div",
-          {
-            key: "o-" + item.name,
-            "data-cm-row": "",
-            onClick: () => onOpenContainer && onOpenContainer(item.nodeId, item.name)
-          },
-          h(Dot, { tone: item.running ? "on" : "off" }),
-          h(
-            "div",
-            { "data-cm-rmain": "" },
-            h("div", { "data-cm-rname": "" }, item.name),
-            h("div", { "data-cm-rmeta": "" }, [item.state, item.image].filter(Boolean).join(" · "))
-          )
-        ))
-      ));
-    }
-    const left = h("div", { key: "left", "data-cm-list": "" }, ...leftChildren);
-    function emptyState() {
-      return h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "项目"),
-        h(
-          "div",
-          { "data-cm-dim": "" },
-          projects.length === 0 ? "还没有项目。基础目录下的每个一级子目录，只要里面有 compose 文件，就会成为一个项目。" : "从左边选一个项目，看它的服务、端口和 YAML。"
-        ),
-        h(
-          "div",
-          { "data-cm-hintbox": "" },
-          "一个目录一个项目：compose.yaml / compose.yml / docker-compose.yaml / docker-compose.yml 都认，优先取第一个匹配。"
-        )
-      );
-    }
-    function runtimeCard() {
-      if (!runtime) return null;
-      if (runtime.ready) return null;
-      return h(
-        "div",
-        { "data-cm-card": "", style: { borderColor: "color-mix(in srgb,var(--cm-warn) 50%,transparent)" } },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "podman-compose 还没就绪"),
-        h("div", { "data-cm-dim": "" }, runtime.hint || "需要在本机建一个 venv 并装上 podman-compose。"),
-        h(
-          "div",
-          { "data-cm-line": "", style: { marginTop: "8px" } },
-          h("button", {
-            "data-cm-btn": "",
-            "data-primary": "",
-            disabled: busy,
-            onClick: () => act(jpost("/compose/runtime/install"), "装好了")
-          }, "一键安装"),
-          h(
-            "span",
-            { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-            "会建 " + (runtime.venv || "venv") + " 并装 podman-compose " + (runtime.expected || "") + "，要联网，可能几分钟。"
-          )
-        )
-      );
-    }
-    function detailView() {
-      if (!selected) return emptyState();
-      if (!detail) return h("div", { "data-cm-empty": "" }, "读取中…");
-      const name = projectName(detail);
-      const counts = detail.counts || { running: 0, total: 0 };
-      return h(
-        "div",
-        null,
-        h(
-          "div",
-          { "data-cm-card": "" },
-          h(
-            "div",
-            { "data-cm-line": "" },
-            h(Dot, { tone: counts.running > 0 ? "on" : "off" }),
-            h("strong", { style: { fontSize: "var(--cm-f-lg)" } }, name),
-            h("span", { "data-cm-dim": "" }, counts.running + "/" + counts.total + " 个服务在跑"),
-            h("div", { "data-cm-grow": "" }),
-            h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/up"), "已启动") }, "启动"),
-            h("button", { "data-cm-btn": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/restart"), "已重启") }, "重启"),
-            h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/down"), "已停止") }, "停止"),
-            h("button", { "data-cm-btn": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/adopt"), "已接管") }, "接管现有容器")
-          ),
-          h(
-            "div",
-            { "data-cm-hintbox": "" },
-            "文件：" + (detail.file || "") + (detail.stale ? "（比容器新，改完记得重建）" : "")
-          ),
-          detail.unsupported && detail.unsupported.length > 0 ? h(
-            "div",
-            { "data-cm-warn": "", style: { marginTop: "6px" } },
-            "这些键本插件还不支持：" + detail.unsupported.map((item) => (item.service ? item.service + "." : "") + item.key).join("、")
-          ) : null
-        ),
-        h(
-          "div",
-          { "data-cm-tabs": "", style: { paddingLeft: 0 } },
-          ...["services", "yaml", "logs"].map((key) => h("button", {
-            key,
-            "data-cm-tab": "",
-            ...tab === key ? { "data-on": "" } : {},
-            onClick: () => setTab(key)
-          }, key === "services" ? "服务" : key === "yaml" ? "YAML" : "日志"))
-        ),
-        tab === "yaml" ? h(YamlEditor, { key: "yaml:" + name, projectName: name, onSaved: () => {
-          reloadDetail(name);
-          refresh();
-        } }) : tab === "logs" ? h(ProjectLogs, { key: "logs:" + name, projectName: name, services: (detail.services || []).map((item) => item.name) }) : servicesView(detail, name)
-      );
-    }
-    function servicesView(project, name) {
-      const services = project.services || [];
-      if (services.length === 0) return h("div", { "data-cm-empty": "" }, "这个 compose 文件里没有服务。");
-      return h(
-        "div",
-        null,
-        h(
-          "div",
-          { "data-cm-card": "" },
-          h(
-            "table",
-            { "data-cm-table": "" },
-            h("thead", null, h(
-              "tr",
-              null,
-              h("th", null, "服务"),
-              h("th", null, "镜像"),
-              h("th", null, "状态"),
-              h("th", null, "端口"),
-              h("th", null, "")
-            )),
-            h("tbody", null, ...services.map((service) => h(
-              "tr",
-              { key: service.name },
-              h("td", null, service.name),
-              h("td", { "data-cm-dim": "" }, service.image || "—"),
-              h("td", null, h("span", {
-                "data-cm-tag": "",
-                ...service.state === "running" ? { "data-ok": "" } : service.state === "missing" ? { "data-bad": "" } : {}
-              }, service.state)),
-              h("td", null, (service.expectedPorts || []).map((port) => port.raw).join(", ") || "—"),
-              h("td", null, h(
-                "span",
-                { "data-cm-facts": "" },
-                h("button", {
-                  "data-cm-btn": "",
-                  "data-cm-compact": "",
-                  disabled: busy,
-                  onClick: () => setPortTarget(portTarget === service.name ? null : service.name)
-                }, "改端口"),
-                project.rollbacks && project.rollbacks[name + "/" + service.name] ? h("button", {
-                  "data-cm-btn": "",
-                  "data-cm-compact": "",
-                  disabled: busy,
-                  title: "回滚到上次拉新重建前的镜像",
-                  onClick: () => act(
-                    jpost("/compose/projects/" + encodeURIComponent(name) + "/services/" + encodeURIComponent(service.name) + "/rollback"),
-                    "已回滚 " + service.name
-                  )
-                }, "回滚") : null,
-                recreateTarget === service.name ? h(
-                  "span",
-                  { "data-cm-facts": "" },
-                  h("button", {
-                    "data-cm-btn": "",
-                    "data-cm-compact": "",
-                    "data-danger": "",
-                    disabled: busy,
-                    onClick: () => act(
-                      jpost("/compose/projects/" + encodeURIComponent(name) + "/services/" + encodeURIComponent(service.name) + "/recreate"),
-                      "已重建 " + service.name
-                    ).then(() => setRecreateTarget(""))
-                  }, "确认重建"),
-                  h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => setRecreateTarget("") }, "算了")
-                ) : h("button", {
-                  "data-cm-btn": "",
-                  "data-cm-compact": "",
-                  disabled: busy,
-                  title: "先 pull 这个服务的镜像，再只重建它（别的服务不动）",
-                  onClick: () => setRecreateTarget(service.name)
-                }, "拉新重建")
-              ))
-            )))
-          )
-        ),
-        portTarget ? h(PortEditor, {
-          key: "ports:" + name + ":" + portTarget,
-          projectName: name,
-          service: services.find((item) => item.name === portTarget) || { name: portTarget, expectedPorts: [] },
-          onDone: () => {
-            setPortTarget(null);
-            reloadDetail(name);
-            refresh();
-          }
-        }) : null
-      );
-    }
-    const right = h(
-      "div",
-      { key: "right", "data-cm-detail": "", style: { flex: "1" } },
-      h(
-        "div",
-        { "data-cm-dbody": "" },
-        error ? h(
-          "div",
-          { "data-cm-card": "" },
-          h("div", { "data-cm-warn": "" }, "读不到项目：" + error),
-          h("div", { "data-cm-hintbox": "" }, "根目录没配或不可用时先在上面填一个。")
-        ) : h("div", null, h("div", { key: "runtime", style: { display: "contents" } }, runtimeCard()), h("div", { key: "main", style: { display: "contents" } }, detailView()))
-      )
-    );
-    const toastView = toast ? h("div", { key: "toast", "data-cm-toast": "", ...toast && toast.bad ? { "data-bad": "" } : {} }, toast && toast.text ? t(toast.text) : t(String(toast))) : null;
-    return h(
-      "div",
-      { "data-cm-body": "", style: { flex: "1", minHeight: "0" } },
-      left,
-      right,
-      toastView
-    );
-  }
-  function PortEditor({ projectName, service, onDone }) {
-    const current = (service.expectedPorts || []).map((port) => port.raw).join("\n");
-    const [text, setText] = react_default.useState(current);
-    const [busy, setBusy] = react_default.useState(false);
-    const [error, setError] = react_default.useState(null);
-    async function save() {
-      setBusy(true);
-      setError(null);
-      try {
-        const ports = text.split("\n").map((line) => line.trim()).filter(Boolean);
-        const result = await jpost("/compose/projects/" + encodeURIComponent(projectName) + "/services/" + encodeURIComponent(service.name) + "/ports", { ports });
-        if (onDone) onDone(result);
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setBusy(false);
-      }
-    }
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "改 " + service.name + " 的端口"),
-      h(
-        "div",
-        { "data-cm-dim": "", style: { marginBottom: "6px" } },
-        "一行一个：宿主:容器，例如 8080:80；只写容器端口就表示随机映射；末尾加 /udp 走 UDP。"
-      ),
-      h("textarea", {
-        "data-cm-editor": "",
-        style: { minHeight: "90px" },
-        value: text,
-        placeholder: "8080:80\n127.0.0.1:9000:9000/udp",
-        onChange: (event) => setText(event.target.value)
-      }),
-      error ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, error) : null,
-      h(
-        "div",
-        { "data-cm-line": "", style: { marginTop: "8px" } },
-        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: save }, busy ? "保存中…" : "写回 compose 文件"),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => onDone && onDone(null) }, "取消"),
-        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, "写之前会备份，写之后要「重启」才生效。")
-      )
-    );
-  }
-  function YamlEditor({ projectName, onSaved }) {
-    const [text, setText] = react_default.useState("");
-    const [original, setOriginal] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [error, setError] = react_default.useState(null);
-    const [note, setNote] = react_default.useState(null);
-    const [loading, setLoading] = react_default.useState(true);
-    react_default.useEffect(() => {
-      let alive = true;
-      jget("/compose/projects/" + encodeURIComponent(projectName) + "/yaml").then((value) => {
-        if (!alive) return;
-        setText(value.text || "");
-        setOriginal(value.text || "");
-        setNote("文件：" + value.file + "（备份 " + (value.backups || []).length + " 份）");
-      }).catch((e) => {
-        if (alive) setError(e && e.message ? e.message : String(e));
-      }).finally(() => {
-        if (alive) setLoading(false);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [projectName]);
-    async function save() {
-      setBusy(true);
-      setError(null);
-      try {
-        await jpost("/compose/projects/" + encodeURIComponent(projectName) + "/yaml", { text });
-        setOriginal(text);
-        setNote("已写回，旧文件有备份。");
-        if (onSaved) onSaved();
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setBusy(false);
-      }
-    }
-    if (loading) return h("div", { "data-cm-empty": "" }, "读取中…");
-    const dirty = text !== original;
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-line": "" },
-        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !dirty, onClick: save }, busy ? "保存中…" : "保存"),
-        h("button", { "data-cm-btn": "", disabled: busy || !dirty, onClick: () => setText(original) }, "还原"),
-        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, dirty ? "有未保存的改动" : "没有改动"),
-        h("div", { "data-cm-grow": "" }),
-        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, note || "")
-      ),
-      error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
-      h("textarea", {
-        "data-cm-editor": "",
-        spellCheck: false,
-        value: text,
-        onChange: (event) => setText(event.target.value)
-      }),
-      h(
-        "div",
-        { "data-cm-hintbox": "" },
-        "保存时会先解析一遍：写坏了会报第几行第几列，文件不动。注释和别的服务都保留。"
-      )
-    );
-  }
-  function ProjectLogs({ projectName, services }) {
-    const [service, setService] = react_default.useState("");
-    const [text, setText] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [error, setError] = react_default.useState(null);
-    const load = react_default.useCallback(async (target) => {
-      setBusy(true);
-      setError(null);
-      try {
-        const query = "/compose/projects/" + encodeURIComponent(projectName) + "/logs?tail=300" + (target ? "&service=" + encodeURIComponent(target) : "");
-        const value = await jget(query);
-        setText(value.text || "（没有输出）");
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-        setText("");
-      } finally {
-        setBusy(false);
-      }
-    }, [projectName]);
-    react_default.useEffect(() => {
-      load("");
-    }, [load]);
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h(
-        "div",
-        { "data-cm-line": "", style: { marginBottom: "8px" } },
-        h(
-          "select",
-          {
-            "data-cm-input": "",
-            value: service,
-            onChange: (event) => {
-              setService(event.target.value);
-              load(event.target.value);
-            }
-          },
-          h("option", { value: "" }, "全部服务"),
-          ...(services || []).map((name) => h("option", { key: name, value: name }, name))
-        ),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => load(service) }, busy ? "读取中…" : "刷新"),
-        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, "最近 300 行。")
-      ),
-      error ? h("div", { "data-cm-warn": "" }, error) : null,
-      h("pre", { "data-cm-logbox": "" }, text)
-    );
-  }
-  function ImagesPane({ nodeId, onToast, onPending }) {
-    const [items, setItems] = react_default.useState([]);
-    const [loading, setLoading] = react_default.useState(true);
-    const [error, setError] = react_default.useState(null);
-    const [busy, setBusy] = react_default.useState(false);
-    const [reference, setReference] = react_default.useState("");
-    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
-    const [searching, setSearching] = react_default.useState(false);
-    const [found, setFound] = react_default.useState(null);
-    const [updates, setUpdates] = react_default.useState(null);
-    const [checking, setChecking] = react_default.useState(false);
-    const [registryHost, setRegistryHost] = react_default.useState("");
-    const [registryUser, setRegistryUser] = react_default.useState("");
-    const [registryPass, setRegistryPass] = react_default.useState("");
-    const load = react_default.useCallback(async () => {
-      if (!nodeId) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const value = await jget("/images?node=" + encodeURIComponent(nodeId));
-        setItems(Array.isArray(value) ? value : []);
-        setError(null);
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setLoading(false);
-      }
-    }, [nodeId]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function loginRegistry() {
-      if (!registryHost.trim() || !registryUser.trim() || !registryPass) return;
-      setBusy(true);
-      try {
-        await jpost("/registry/login", { node: nodeId, registry: registryHost.trim(), username: registryUser.trim(), password: registryPass });
-        setRegistryPass("");
-        onToast && onToast("registry 登录成功");
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "登录失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function pull() {
-      const name = reference.trim();
-      if (!name) return;
-      setBusy(true);
-      try {
-        await jpost("/images/pull", { node: nodeId, reference: name });
-        onToast && onToast("已拉取 " + name);
-        setReference("");
-        await load();
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "拉取失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function checkUpdates() {
-      setChecking(true);
-      try {
-        const value = await jget("/image-updates?node=" + encodeURIComponent(nodeId) + "&limit=12");
-        const map = {};
-        for (const row of value && value.items || []) map[row.reference] = row;
-        setUpdates({ map, summary: value });
-      } catch (e) {
-        setUpdates({ map: {}, summary: { ok: false, reason: e && e.message ? e.message : String(e) } });
-      } finally {
-        setChecking(false);
-      }
-    }
-    const updateOf = (item) => updates && updates.map ? updates.map[item.reference] : null;
-    const UPDATE_LABEL = { current: "最新", stale: "有新版", unknown: "比不了" };
-    const UPDATE_TONE = { current: "on", stale: "warn", unknown: "off" };
-    async function search() {
-      const keyword = reference.trim();
-      if (!keyword) {
-        onToast && onToast({ bad: true, text: "先填个关键词，比如 nginx。" });
-        return;
-      }
-      setSearching(true);
-      try {
-        const value = await jget("/images/search?q=" + encodeURIComponent(keyword));
-        setFound(value && typeof value === "object" ? value : { ok: false, results: [], reason: "返回格式不对。" });
-      } catch (e) {
-        setFound({ ok: false, results: [], reason: e && e.message ? e.message : String(e) });
-      } finally {
-        setSearching(false);
-      }
-    }
-    async function remove(name) {
-      setBusy(true);
-      try {
-        const result = await jpost("/images/delete", { node: nodeId, reference: name });
-        if (result && result.status === "pending") {
-          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
-          if (onPending) onPending();
-        } else {
-          onToast && onToast("已删除 " + name);
-        }
-        setConfirmTarget(null);
-        await load();
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "删除失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    const searchItems = found && found.ok ? found.results.map((row) => h("button", {
-      key: row.name,
-      "data-cm-btn": "",
-      style: { justifyContent: "flex-start", textAlign: "left", fontFamily: "ui-monospace,Menlo,Consolas,monospace", fontSize: "var(--cm-f-xs)" },
-      onClick: () => {
-        setReference(row.name);
-        setFound(null);
-      }
-    }, row.name + (row.official ? "  ★官方" : "") + (row.pulls ? "  " + row.pulls + " pulls" : "") + (row.description ? "  — " + row.description.slice(0, 40) : ""))) : [];
-    const searchView = !found ? null : !found.ok ? h("div", { "data-cm-warn": "" }, "搜不了：" + (found.reason || "未知原因")) : searchItems.length === 0 ? h("div", { "data-cm-dim": "" }, "Docker Hub 上没搜到「" + reference.trim() + "」。") : h(
-      "div",
-      { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-      "点一个填进上面的框：",
-      h("div", { style: { marginTop: "4px", display: "flex", flexDirection: "column", gap: "2px" } }, ...searchItems)
-    );
-    if (!nodeId) return h("div", { "data-cm-empty": "" }, "没有可用的 Podman 节点。");
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "拉取镜像"),
-        h(
-          "div",
-          { "data-cm-line": "" },
-          h("input", {
-            "data-cm-input": "",
-            style: { flex: "1", minWidth: "220px" },
-            placeholder: "docker.io/library/alpine:latest",
-            value: reference,
-            onChange: (event) => setReference(event.target.value),
-            onKeyDown: (event) => {
-              if (event.key === "Enter") pull();
-            }
-          }),
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !reference.trim(), onClick: pull }, busy ? "处理中…" : "拉取"),
-          h("button", { "data-cm-btn": "", disabled: searching || !reference.trim(), onClick: search }, searching ? "搜…" : "搜一下")
-        ),
-        h("div", { "data-cm-hintbox": "" }, "镜像名要带 registry 或本地能解析到；拉取会走网络，慢的话多等一会。「搜一下」是去 Docker Hub 按关键词找，不通也不挡你直接填名字。"),
-        searchView ? h("div", { style: { marginTop: "8px" } }, searchView) : null
-      ),
-      h(
-        "details",
-        { "data-cm-card": "" },
-        h("summary", null, "登录私有 registry"),
-        h(
-          "div",
-          { "data-cm-formrow": "", style: { marginTop: "8px" } },
-          h("input", { "data-cm-input": "", placeholder: "registry.example.com", value: registryHost, onChange: (event) => setRegistryHost(event.target.value) }),
-          h("input", { "data-cm-input": "", placeholder: "用户名", value: registryUser, onChange: (event) => setRegistryUser(event.target.value) }),
-          h("input", { "data-cm-input": "", type: "password", placeholder: "密码", value: registryPass, onChange: (event) => setRegistryPass(event.target.value) }),
-          h("button", { "data-cm-btn": "", disabled: busy || !registryHost.trim() || !registryUser.trim() || !registryPass, onClick: loginRegistry }, "登录")
-        ),
-        h("div", { "data-cm-dim": "" }, "密码直接交给 podman login --password-stdin，不写入插件配置、审计或会话。")
-      ),
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h(
-          "div",
-          { "data-cm-line": "", style: { marginBottom: "8px" } },
-          h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "镜像（" + items.length + "）"),
-          h("div", { "data-cm-grow": "" }),
-          h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新"),
-          h("button", { "data-cm-btn": "", disabled: checking, onClick: checkUpdates }, checking ? "问仓库…" : "查更新")
-        ),
-        updates && updates.summary && updates.summary.items ? h(
-          "div",
-          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginBottom: "6px" } },
-          "查了 " + updates.summary.checked + " 个镜像，" + updates.summary.stale + " 个有新版" + (updates.summary.skipped > 0 ? "，还有 " + updates.summary.skipped + " 个这轮没查（一次最多 12 个）" : "") + (updates.summary.unknown > 0 ? "，" + updates.summary.unknown + " 个比不了" : "") + "。" + (updates.summary.hasSkopeo ? "" : " 本机没装 skopeo，远端 digest 问不到 —— 装上才能真的比。")
-        ) : null,
-        error ? h("div", { "data-cm-warn": "" }, error) : null,
-        loading ? h("div", { "data-cm-empty": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-empty": "" }, "还没有镜像。") : h(
-          "table",
-          { "data-cm-table": "" },
-          h("thead", null, h(
-            "tr",
-            null,
-            h("th", null, "镜像"),
-            h("th", null, "标签"),
-            h("th", null, "大小"),
-            h("th", null, "创建"),
-            h("th", null, "更新"),
-            h("th", null, "")
-          )),
-          h("tbody", null, ...items.map((item) => h(
-            "tr",
-            { key: item.reference },
-            h("td", null, item.repository),
-            h("td", { "data-cm-dim": "" }, item.tag),
-            h("td", null, item.size != null ? formatBytesShort(item.size) : "—"),
-            h("td", { "data-cm-dim": "" }, item.created ? String(item.created).replace("T", " ").slice(0, 19) : "—"),
-            h("td", null, updateOf(item) ? h(
-              "span",
-              { "data-cm-facts": "", title: updateOf(item).reason || "" },
-              h(Dot, { tone: UPDATE_TONE[updateOf(item).state] || "off" }),
-              UPDATE_LABEL[updateOf(item).state] || updateOf(item).state
-            ) : h("span", { "data-cm-dim": "" }, "—")),
-            h("td", null, h("button", {
-              "data-cm-btn": "",
-              "data-danger": "",
-              disabled: busy,
-              onClick: () => setConfirmTarget(item.reference)
-            }, "删除"))
-          )))
-        ),
-        confirmTarget ? h(
-          "div",
-          { "data-cm-warn": "", style: { marginTop: "8px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
-          h("span", null, "删除镜像 " + confirmTarget + "？还有容器在用它时会失败。确认后还要在下面「待确认」点一次。"),
-          h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => remove(confirmTarget) }, "确认删除"),
-          h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget(null) }, "算了")
-        ) : null
-      )
-    );
-  }
-  function VolumesPane({ nodeId, onToast, onPending }) {
-    const [items, setItems] = react_default.useState([]);
-    const [loading, setLoading] = react_default.useState(true);
-    const [error, setError] = react_default.useState(null);
-    const [busy, setBusy] = react_default.useState(false);
-    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
-    const load = react_default.useCallback(async () => {
-      if (!nodeId) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const value = await jget("/volumes?node=" + encodeURIComponent(nodeId));
-        setItems(Array.isArray(value) ? value : []);
-        setError(null);
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setLoading(false);
-      }
-    }, [nodeId]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function backup(name) {
-      const dir = window.prompt("备份目录（绝对路径）", "");
-      if (!dir) return;
-      setBusy(true);
-      try {
-        const result = await jpost("/volumes/backup", { node: nodeId, name, dir });
-        onToast && onToast(result && result.message ? result.message : "卷备份已入队");
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "备份失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function restore(name) {
-      const file = window.prompt("要恢复的归档绝对路径");
-      if (!file) return;
-      setBusy(true);
-      try {
-        const result = await jpost("/volumes/restore", { node: nodeId, name, file });
-        if (result && result.status === "pending") {
-          onToast && onToast("恢复已挂起，去待确认里点确认");
-          if (onPending) onPending();
-        } else {
-          onToast && onToast(result && result.message ? result.message : "卷恢复已入队");
-        }
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "恢复失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function remove(name) {
-      setBusy(true);
-      try {
-        const result = await jpost("/volumes/delete", { node: nodeId, name });
-        if (result && result.status === "pending") {
-          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
-          if (onPending) onPending();
-        } else {
-          onToast && onToast("已删除卷 " + name);
-        }
-        setConfirmTarget(null);
-        await load();
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "删除失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    if (!nodeId) return h("div", { "data-cm-empty": "" }, "没有可用的 Podman 节点。");
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h(
-        "div",
-        { "data-cm-line": "", style: { marginBottom: "8px" } },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "卷（" + items.length + "）"),
-        h("div", { "data-cm-grow": "" }),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新")
-      ),
-      h(
-        "div",
-        { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
-        "compose 项目里的「命名卷」会出现在这里；bind mount 用的是宿主目录，不在这。"
-      ),
-      error ? h("div", { "data-cm-warn": "" }, error) : null,
-      loading ? h("div", { "data-cm-empty": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-empty": "" }, "还没有卷。") : h(
-        "table",
-        { "data-cm-table": "" },
-        h("thead", null, h(
-          "tr",
-          null,
-          h("th", null, "名字"),
-          h("th", null, "驱动"),
-          h("th", null, "挂载点"),
-          h("th", null, "")
-        )),
-        h("tbody", null, ...items.map((item) => h(
-          "tr",
-          { key: item.name },
-          h(
-            "td",
-            null,
-            item.name,
-            item.anonymous ? h("span", { "data-cm-tag": "", "data-warn": "", style: { marginLeft: "6px" } }, "匿名") : null
-          ),
-          h("td", { "data-cm-dim": "" }, item.driver || "—"),
-          h("td", { "data-cm-dim": "", style: { wordBreak: "break-all" } }, item.mountpoint || "—"),
-          h("td", null, h(
-            "span",
-            { "data-cm-facts": "" },
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => backup(item.name) }, "备份"),
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => restore(item.name) }, "恢复"),
-            h("button", {
-              "data-cm-btn": "",
-              "data-cm-compact": "",
-              "data-danger": "",
-              disabled: busy,
-              onClick: () => setConfirmTarget(item.name)
-            }, "删除")
-          ))
-        )))
-      ),
-      confirmTarget ? h(
-        "div",
-        { "data-cm-warn": "", style: { marginTop: "8px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
-        h("span", null, "删除卷 " + confirmTarget + "？里面的数据会一起没，找不回来。"),
-        h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => remove(confirmTarget) }, "确认删除"),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget(null) }, "算了")
-      ) : null
-    );
-  }
-
-  // src/client/lxc.js
-  function SnapshotsPane({ container, onToast }) {
-    const [items, setItems] = react_default.useState([]);
-    const [note, setNote] = react_default.useState("");
-    const [loading, setLoading] = react_default.useState(true);
-    const [error, setError] = react_default.useState(null);
-    const [busy, setBusy] = react_default.useState(false);
-    const [comment, setComment] = react_default.useState("");
-    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
-    const load = react_default.useCallback(async () => {
-      try {
-        const value = await jget("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/snapshots");
-        setItems(Array.isArray(value.snapshots) ? value.snapshots : []);
-        setNote(value.note || "");
-        setError(value.supported === false && value.detail ? value.detail : null);
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setLoading(false);
-      }
-    }, [container.nodeId, container.name]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function act(op, snapshot, text) {
-      setBusy(true);
-      try {
-        const result = await jpost("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/snapshots", {
-          op,
-          snapshot,
-          comment: comment.trim() || void 0
-        });
-        const queued = noteJobResult(result);
-        if (queued) {
-          onToast && onToast(queued);
-        } else if (result && result.status === "pending") {
-          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
-        } else {
-          onToast && onToast(text);
-        }
-        setConfirmTarget(null);
-        await load();
-      } catch (e) {
-        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    function snapshotsTable() {
-      const rowsList = items.map((item) => {
-        return h(
-          "tr",
-          { key: item.name },
-          h("td", null, item.name),
-          h("td", { "data-cm-dim": "", style: { wordBreak: "break-all" } }, item.detail || "—"),
-          h(
-            "td",
-            null,
-            h(
-              "div",
-              { "data-cm-line": "" },
-              h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget({ op: "restore", name: item.name }) }, "回滚"),
-              h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => setConfirmTarget({ op: "delete", name: item.name }) }, "删除")
-            )
-          )
-        );
-      });
-      return h(
-        "table",
-        { "data-cm-table": "" },
-        h("thead", null, h(
-          "tr",
-          null,
-          h("th", null, "名字"),
-          h("th", null, "信息"),
-          h("th", null, "")
-        )),
-        h("tbody", null, ...rowsList)
-      );
-    }
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h(
-        "div",
-        { "data-cm-line": "", style: { marginBottom: "8px" } },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "快照（" + items.length + "）"),
-        h("div", { "data-cm-grow": "" }),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新")
-      ),
-      note ? h("div", { "data-cm-hintbox": "", style: { marginBottom: "8px" } }, note) : null,
-      h(
-        "div",
-        { "data-cm-line": "", style: { marginBottom: "8px" } },
-        h("input", {
-          "data-cm-input": "",
-          style: { flex: "1", minWidth: "180px" },
-          placeholder: "快照备注（可选）",
-          value: comment,
-          onChange: (event) => setComment(event.target.value)
-        }),
-        h("button", {
-          "data-cm-btn": "",
-          "data-primary": "",
-          disabled: busy,
-          onClick: () => act("create", null, "已开始建快照")
-        }, "建快照")
-      ),
-      error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
-      loading ? h("div", { "data-cm-empty": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-empty": "" }, "还没有快照。") : snapshotsTable(),
-      confirmTarget ? h(
-        "div",
-        { "data-cm-warn": "", style: { marginTop: "8px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
-        h("span", null, confirmTarget.op === "restore" ? "回滚到 " + confirmTarget.name + "？当前 rootfs 会被覆盖，容器会被停掉。" : "删除快照 " + confirmTarget.name + "？"),
-        h("button", {
-          "data-cm-btn": "",
-          "data-danger": "",
-          disabled: busy,
-          onClick: () => act(confirmTarget.op, confirmTarget.name, confirmTarget.op === "restore" ? "已回滚" : "已删除")
-        }, "确认"),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget(null) }, "算了")
-      ) : null
-    );
-  }
-  function LxcCloneCard({ container, onToast }) {
-    const [name, setName] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [error, setError] = react_default.useState(null);
-    const suggestion = container.name + "-copy";
-    async function run() {
-      const target = name.trim() || suggestion;
-      setBusy(true);
-      setError(null);
-      try {
-        const result = await jpost("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/clone", { newName: target });
-        const queued = noteJobResult(result);
-        onToast && onToast(queued || "已克隆成 " + (result && result.name ? result.name : target));
-        setName("");
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setBusy(false);
-      }
-    }
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "克隆"),
-      h(
-        "div",
-        { "data-cm-dim": "", style: { marginBottom: "8px" } },
-        "整份复制 rootfs 成一个新容器（停止状态）。源容器得先停掉；ext4 上很占磁盘。"
-      ),
-      error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
-      h(
-        "div",
-        { "data-cm-line": "" },
-        h("input", {
-          "data-cm-input": "",
-          style: { flex: "1", minWidth: "160px" },
-          placeholder: suggestion,
-          value: name,
-          onChange: (event) => setName(event.target.value)
-        }),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: run }, busy ? "克隆中…" : "克隆")
-      )
-    );
-  }
-  function MountsPane({ container, onToast }) {
-    const [text, setText] = react_default.useState("");
-    const [original, setOriginal] = react_default.useState("");
-    const [loading, setLoading] = react_default.useState(true);
-    const [error, setError] = react_default.useState(null);
-    const [busy, setBusy] = react_default.useState(false);
-    react_default.useEffect(() => {
-      let alive = true;
-      jget("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/mounts").then((value) => {
-        if (!alive) return;
-        const lines = (value.mounts || []).map((item) => item.host + "  " + item.target);
-        setText(lines.join("\n"));
-        setOriginal(lines.join("\n"));
-      }).catch((e) => {
-        if (alive) setError(e && e.message ? e.message : String(e));
-      }).finally(() => {
-        if (alive) setLoading(false);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [container.nodeId, container.name]);
-    async function save() {
-      setBusy(true);
-      setError(null);
-      try {
-        const mounts = text.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
-          const parts = line.split(/\s+/);
-          return { host: parts[0], target: parts[1] || parts[0] };
-        });
-        const result = await jpost("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/mounts", { mounts });
-        if (result && result.status === "pending") {
-          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
-        } else {
-          onToast && onToast("挂载点已写入 config");
-          setOriginal(text);
-        }
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setBusy(false);
-      }
-    }
-    if (loading) return h("div", { "data-cm-empty": "" }, "读取中…");
-    const dirty = text !== original;
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h(
-        "div",
-        { "data-cm-line": "", style: { marginBottom: "8px" } },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "挂载点"),
-        h("div", { "data-cm-grow": "" }),
-        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, dirty ? "有未保存的改动" : "没有改动")
-      ),
-      h(
-        "div",
-        { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
-        "一行一个：宿主路径 容器路径。写进 lxc.mount.entry，容器下次启动时生效。"
-      ),
-      error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
-      h("textarea", {
-        "data-cm-editor": "",
-        style: { minHeight: "140px" },
-        spellCheck: false,
-        value: text,
-        placeholder: "/srv/data  /data",
-        onChange: (event) => setText(event.target.value)
-      }),
-      h(
-        "div",
-        { "data-cm-line": "", style: { marginTop: "8px" } },
-        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !dirty, onClick: save }, busy ? "保存中…" : "保存"),
-        h("button", { "data-cm-btn": "", disabled: busy || !dirty, onClick: () => setText(original) }, "还原")
-      )
-    );
-  }
-  function LxcImagesPane({ nodeId, onToast, onPending }) {
-    const [data, setData] = react_default.useState(null);
-    const [error, setError] = react_default.useState(null);
-    const [loading, setLoading] = react_default.useState(true);
-    const [busy, setBusy] = react_default.useState(false);
-    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
-    const load = react_default.useCallback(async () => {
-      if (!nodeId) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const value = await jget("/images?node=" + encodeURIComponent(nodeId));
-        setData(value && typeof value === "object" && !Array.isArray(value) ? value : { images: [], count: 0, total: 0 });
-        setError(null);
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setLoading(false);
-      }
-    }, [nodeId]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function remove(name) {
-      setBusy(true);
-      try {
-        const result = await jpost("/images/delete", { node: nodeId, reference: name });
-        onToast && onToast(result && result.status === "pending" ? "已挂起，去下面「待确认」点确认才会真删。" : "已删除 " + name);
-        setConfirmTarget(null);
-        onPending && onPending();
-        await load();
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "删除失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    if (loading) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读取中…"));
-    if (error) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, error));
-    if (!nodeId) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, "没有可用的 LXC 节点。"));
-    const images = Array.isArray(data && data.images) ? data.images : [];
-    const root = data && data.root || "";
-    const totalText = humanBytes(data && data.total) || "0";
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "系统镜像缓存"),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginBottom: "8px" } },
-          "dsh 建的 LXC 容器都从这里取系统镜像。第一次建某个发行版会下载一份存下来，之后就是秒级。"
-        ),
-        h(
-          "div",
-          { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)", marginBottom: "10px", wordBreak: "break-all" } },
-          root + "　共 " + (data && data.count ? data.count : 0) + " 份 / " + totalText
-        ),
-        images.length === 0 ? h("div", { "data-cm-dim": "" }, "还没有缓存。建一个 LXC 容器就会在这里落一份。") : h("div", null, images.map((item) => h(
-          "div",
-          {
-            key: item.name,
-            style: { padding: "8px 0", borderTop: "1px solid var(--cm-line)" }
-          },
-          h(
-            "div",
-            { style: { display: "flex", gap: "8px", alignItems: "center" } },
-            h("strong", null, item.name),
-            item.expired ? h("span", { "data-cm-tag": "", "data-warn": "" }, "已过期") : null,
-            h("div", { "data-cm-grow": "" }),
-            h("span", { "data-cm-dim": "", "data-cm-mono": "" }, item.size || ""),
-            confirmTarget === item.name ? h(
-              "button",
-              { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => remove(item.name) },
-              busy ? "删除中…" : "确认删"
-            ) : h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => setConfirmTarget(item.name) }, "删除")
-          ),
-          h(
-            "div",
-            { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "2px" } },
-            [
-              item.distro + " " + item.release + " · " + item.arch,
-              item.expiry ? item.expired ? "缓存已过期，下次建会重新下载" : "有效到 " + new Date(item.expiry * 1e3).toLocaleDateString() : "",
-              item.mtime ? "下载于 " + new Date(item.mtime).toLocaleString() : ""
-            ].filter(Boolean).join("　")
-          )
-        )))
-      ),
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "说明"),
-        h(
-          "div",
-          { "data-cm-kv": "" },
-          h("b", null, "放哪"),
-          h("span", { "data-cm-mono": "" }, root || "（未配置）"),
-          h("b", null, "过期"),
-          h("span", null, "LXC 模板给每份缓存标了过期时间，到期后建容器会重新下载。"),
-          h("b", null, "删除"),
-          h("span", null, "删了下次建这个发行版要重新下一遍，所以走「待确认」。")
-        )
-      )
-    );
-  }
-  function LxcStoragePane({ nodeId, onToast }) {
-    const [data, setData] = react_default.useState(null);
-    const [error, setError] = react_default.useState(null);
-    const [loading, setLoading] = react_default.useState(true);
-    const [policy, setPolicy] = react_default.useState(null);
-    const [busy, setBusy] = react_default.useState(false);
-    react_default.useEffect(() => {
-      let alive = true;
-      if (!nodeId) {
-        setLoading(false);
-        return () => {
-          alive = false;
-        };
-      }
-      jget("/lxc/storage?node=" + encodeURIComponent(nodeId)).then((value) => {
-        if (alive) {
-          setData(value);
-          setPolicy(value.policy || null);
-          setError(null);
-        }
-      }).catch((e) => {
-        if (alive) setError(e && e.message ? e.message : String(e));
-      }).finally(() => {
-        if (alive) setLoading(false);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [nodeId]);
-    async function savePolicy() {
-      if (!policy) return;
-      setBusy(true);
-      try {
-        const saved = await jpost("/lxc/storage/policy", policy);
-        setPolicy(saved);
-        onToast && onToast("LXC 默认存储配置已保存");
-      } catch (e) {
-        onToast && onToast({ bad: true, text: "保存失败：" + (e && e.message ? e.message : String(e)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    if (loading) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读取中…"));
-    if (error) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, error));
-    if (!nodeId) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, "没有可用的 LXC 节点。"));
-    const disk = data && data.disk;
-    const images = data && data.images || { count: 0, size: "—" };
-    const containers = Array.isArray(data && data.containers) ? data.containers : [];
-    const containersTotal = humanBytes(data && data.containersTotal) || "—";
-    return h(
-      "div",
-      null,
-      policy ? h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "默认存储配置"),
-        h("div", { "data-cm-dim": "" }, "当前 helper 支持 loop 虚拟磁盘与 dir 目录后端；btrfs/zfs/lvm 要装对应工具后才会有秒级快照能力。"),
-        h(
-          "div",
-          { "data-cm-formrow": "", style: { marginTop: "8px" } },
-          h(
-            "label",
-            { "data-cm-dim": "" },
-            "新容器后端 ",
-            h("select", {
-              "data-cm-select": "",
-              value: policy.backend,
-              onChange: (event) => setPolicy({ ...policy, backend: event.target.value })
-            }, ...["loop", "dir"].map((value) => h("option", { key: value, value }, value)))
-          ),
-          h(
-            "label",
-            { "data-cm-dim": "" },
-            "loop 大小 ",
-            h("input", {
-              "data-cm-input": "",
-              style: { width: "90px" },
-              value: policy.diskSize,
-              disabled: policy.backend !== "loop",
-              onChange: (event) => setPolicy({ ...policy, diskSize: event.target.value.toUpperCase() })
-            })
-          ),
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: savePolicy }, "保存默认值")
-        ),
-        policy.backend === "dir" ? h("div", { "data-cm-hintbox": "" }, "dir 后端直接使用宿主目录，磁盘大小设置不生效；空间由所在分区决定。") : null
-      ) : null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "占位"),
-        h(
-          "div",
-          { "data-cm-kv": "" },
-          h("b", null, "镜像缓存"),
-          h("span", null, images.count + " 份 / " + (images.size || "—")),
-          h("b", null, "容器磁盘"),
-          h("span", null, containers.length + " 个容器 / " + containersTotal),
-          h("b", null, "分区"),
-          h("span", null, disk ? `${humanBytes(disk.used)} / ${humanBytes(disk.total)}（已用 ${disk.percent}%，剩 ${humanBytes(disk.free)}）` : "读不到"),
-          h("b", null, "根目录"),
-          h("span", { "data-cm-mono": "" }, data && data.root || "")
-        )
-      ),
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "每个容器的虚拟磁盘"),
-        containers.length === 0 ? h("div", { "data-cm-dim": "" }, "还没有容器。") : h("div", null, containers.map((item) => h(
-          "div",
-          {
-            key: item.name,
-            style: { padding: "8px 0", borderTop: "1px solid var(--cm-line)" }
-          },
-          h(
-            "div",
-            { style: { display: "flex", gap: "8px", alignItems: "center" } },
-            h("strong", null, item.name),
-            h("div", { "data-cm-grow": "" }),
-            h("span", { "data-cm-mono": "", "data-cm-dim": "" }, item.size || humanBytes(item.bytes))
-          ),
-          h(
-            "div",
-            { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "2px" } },
-            (item.disks || []).map((entry) => entry.file + " " + entry.size).join("　")
-          )
-        )))
-      )
-    );
-  }
-  function LxcBackupPane({ nodeId, containers, onToast, onPending }) {
-    const [items, setItems] = react_default.useState([]);
-    const [dir, setDir] = react_default.useState("");
-    const [error, setError] = react_default.useState(null);
-    const [loading, setLoading] = react_default.useState(true);
-    const [busy, setBusy] = react_default.useState(false);
-    const [pick, setPick] = react_default.useState("");
-    const [instanceOnly, setInstanceOnly] = react_default.useState(true);
-    const [importFile, setImportFile] = react_default.useState("");
-    const [importName, setImportName] = react_default.useState("");
-    const [policy, setPolicy] = react_default.useState(null);
-    const [policyError, setPolicyError] = react_default.useState("");
-    const [due, setDue] = react_default.useState([]);
-    const [events, setEvents] = react_default.useState([]);
-    const [snapPolicy, setSnapPolicy] = react_default.useState(null);
-    const [snapError, setSnapError] = react_default.useState("");
-    const [snapEvents, setSnapEvents] = react_default.useState([]);
-    const loadPolicy = react_default.useCallback(async () => {
-      try {
-        const value = await jget("/backup");
-        setPolicy(value.policy);
-        setDue(Array.isArray(value.due) ? value.due : []);
-        setEvents(Array.isArray(value.events) ? value.events : []);
-        setPolicyError(value.warn || "");
-      } catch (err) {
-        setPolicyError(err && err.message ? err.message : String(err));
-      }
-    }, []);
-    const loadSnapPolicy = react_default.useCallback(async () => {
-      try {
-        const value = await jget("/snapshots/policy");
-        setSnapPolicy(value.policy);
-        setSnapEvents(Array.isArray(value.events) ? value.events : []);
-        setSnapError("");
-      } catch (err) {
-        setSnapError(err && err.message ? err.message : String(err));
-      }
-    }, []);
-    react_default.useEffect(() => {
-      loadPolicy();
-      loadSnapPolicy();
-    }, [loadPolicy, loadSnapPolicy]);
-    async function savePolicy(patch) {
-      try {
-        const saved = await jpost("/backup/policy", patch);
-        setPolicy(saved);
-        setPolicyError("");
-        await loadPolicy();
-        onToast && onToast("备份策略已保存");
-      } catch (err) {
-        setPolicyError("存不了：" + (err && err.message ? err.message : String(err)));
-      }
-    }
-    async function runBackupNow() {
-      setBusy(true);
-      try {
-        const result = await jpost("/backup/run", {});
-        const bits = [];
-        if (result.skipped) bits.push("跳过了：" + result.skipped);
-        if (Array.isArray(result.started) && result.started.length) bits.push("导出了 " + result.started.join("、"));
-        if (Array.isArray(result.removed) && result.removed.length) bits.push("删了 " + result.removed.length + " 份旧归档");
-        onToast && onToast(bits.join("；") || "这轮没有到期的东西");
-        await loadPolicy();
-        await load();
-      } catch (err) {
-        onToast && onToast({ bad: true, text: "跑不了：" + (err && err.message ? err.message : String(err)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function saveSnapPolicy(patch) {
-      try {
-        const saved = await jpost("/snapshots/policy", patch);
-        setSnapPolicy(saved);
-        setSnapError("");
-        onToast && onToast("定时快照策略已保存");
-      } catch (err) {
-        setSnapError("存不了：" + (err && err.message ? err.message : String(err)));
-      }
-    }
-    async function runSnapshotsNow() {
-      setBusy(true);
-      try {
-        const result = await jpost("/snapshots/run", {});
-        onToast && onToast(result.skipped ? "跳过了：" + result.skipped : "定时快照完成 " + result.started.length + " 个容器");
-        await loadSnapPolicy();
-      } catch (err) {
-        onToast && onToast({ bad: true, text: "跑不了：" + (err && err.message ? err.message : String(err)) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    function toggleSnapTarget(name) {
-      if (!snapPolicy) return;
-      const current = Array.isArray(snapPolicy.targets) ? snapPolicy.targets : [];
-      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
-      saveSnapPolicy({ targets: next });
-    }
-    function toggleTarget(name) {
-      if (!policy) return;
-      const current = Array.isArray(policy.targets) ? policy.targets : [];
-      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
-      savePolicy({ targets: next });
-    }
-    const load = react_default.useCallback(async () => {
-      if (!nodeId) {
-        setLoading(false);
-        return;
-      }
-      try {
-        const value = await jget("/lxc/exports?node=" + encodeURIComponent(nodeId) + (dir.trim() ? "&dir=" + encodeURIComponent(dir.trim()) : ""));
-        setItems(Array.isArray(value.files) ? value.files : []);
-        setError(null);
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setLoading(false);
-      }
-    }, [nodeId, dir]);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    async function doExport() {
-      if (!nodeId) return;
-      if (!pick) {
-        onToast && onToast({ bad: true, text: "先选一个容器。" });
-        return;
-      }
-      setBusy(true);
-      try {
-        const result = await jpost("/lxc/export", {
-          node: nodeId,
-          name: pick,
-          dir: dir.trim() || void 0,
-          instanceOnly
-        });
-        const queued = noteJobResult(result);
-        onToast && onToast(queued || "已导出");
-        await load();
-      } catch (e) {
-        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function doImport() {
-      if (!nodeId) return;
-      const file = importFile.trim();
-      const name = importName.trim();
-      if (!file || !name) {
-        onToast && onToast({ bad: true, text: "归档路径与新容器名都要给。" });
-        return;
-      }
-      setBusy(true);
-      try {
-        const result = await jpost("/lxc/import", { node: nodeId, file, name });
-        const queued = noteJobResult(result);
-        onToast && onToast(queued || "已导入");
-        setImportFile("");
-        setImportName("");
-      } catch (e) {
-        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function removeArchive(name) {
-      if (!nodeId) return;
-      setBusy(true);
-      try {
-        const result = await jpost("/lxc/exports/delete", { node: nodeId, name, dir: dir.trim() || void 0 });
-        if (result && result.status === "pending") {
-          onPending && onPending();
-          onToast && onToast("删除已挂起 —— 去页面底部「待确认」点一下。");
-        } else {
-          onToast && onToast("已删除归档");
-          await load();
-        }
-      } catch (e) {
-        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
-      } finally {
-        setBusy(false);
-      }
-    }
-    if (!nodeId) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, "没有可用的 LXC 节点（要装 root helper）。"));
-    function archiveTable() {
-      const rows = items.map((entry) => h(
-        "tr",
-        { key: entry.name },
-        h("td", { style: { wordBreak: "break-all" } }, entry.name),
-        h("td", { "data-cm-mono": "" }, humanBytes(entry.bytes) || "—"),
-        h("td", { "data-cm-dim": "" }, clockText(entry.at)),
-        h("td", null, h(
-          "div",
-          { "data-cm-line": "" },
-          h("button", {
-            "data-cm-btn": "",
-            disabled: busy,
-            onClick: () => {
-              setImportFile(entry.path);
-              setImportName(String(entry.name).replace(/\.tar.*$/, ""));
-            }
-          }, "导入这个"),
-          h("button", {
-            "data-cm-btn": "",
-            "data-danger": "",
-            disabled: busy,
-            onClick: () => removeArchive(entry.name)
-          }, "删除")
-        ))
-      ));
-      return h(
-        "table",
-        { "data-cm-table": "" },
-        h("thead", null, h(
-          "tr",
-          null,
-          h("th", null, "归档"),
-          h("th", null, "大小"),
-          h("th", null, "时间"),
-          h("th", null, "")
-        )),
-        h("tbody", null, ...rows)
-      );
-    }
-    const snapshotCard = !snapPolicy ? null : h(
-      "div",
-      { "data-cm-card": "" },
-      h(
-        "div",
-        { "data-cm-line": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "定时快照"),
-        h(
-          "div",
-          { "data-cm-grow": "" },
-          h("button", {
-            "data-cm-btn": "",
-            disabled: busy,
-            ...snapPolicy.enabled ? { "data-primary": "" } : {},
-            onClick: () => saveSnapPolicy({ enabled: !snapPolicy.enabled })
-          }, snapPolicy.enabled ? "已开启，点一下关掉" : "关着的，点一下开启")
-        ),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginTop: "4px" } },
-          "ext4 上每个快照都是整份 rootfs 复制，占盘也慢；只清理本策略创建的快照，不动手工快照。"
-        ),
-        h(
-          "div",
-          { "data-cm-facts": "", style: { marginTop: "8px", flexWrap: "wrap" } },
-          h("span", { "data-cm-dim": "" }, "要快照的容器："),
-          containers.length === 0 ? h("span", { "data-cm-dim": "" }, "（没有 LXC 容器）") : containers.map((container) => h("button", {
-            key: container.name,
-            "data-cm-chip": "",
-            ...(snapPolicy.targets || []).includes(container.name) ? { "data-on": "" } : {},
-            onClick: () => toggleSnapTarget(container.name)
-          }, container.name))
-        ),
-        h(
-          "div",
-          { "data-cm-formrow": "", style: { marginTop: "8px" } },
-          h(
-            "label",
-            { "data-cm-dim": "" },
-            "每 ",
-            h("input", {
-              "data-cm-input": "",
-              style: { width: "70px" },
-              type: "number",
-              min: 1,
-              max: 720,
-              value: snapPolicy.everyHours,
-              onChange: (event) => setSnapPolicy({ ...snapPolicy, everyHours: Number(event.target.value) || 1 }),
-              onBlur: () => saveSnapPolicy({ everyHours: snapPolicy.everyHours })
-            }),
-            " 小时一次"
-          ),
-          h(
-            "label",
-            { "data-cm-dim": "" },
-            "留 ",
-            h("input", {
-              "data-cm-input": "",
-              style: { width: "70px" },
-              type: "number",
-              min: 1,
-              max: 64,
-              value: snapPolicy.keepCount,
-              onChange: (event) => setSnapPolicy({ ...snapPolicy, keepCount: Number(event.target.value) || 1 }),
-              onBlur: () => saveSnapPolicy({ keepCount: snapPolicy.keepCount })
-            }),
-            " 份"
-          ),
-          h("button", { "data-cm-btn": "", disabled: busy, onClick: runSnapshotsNow }, busy ? "跑…" : "现在跑一轮")
-        ),
-        snapPolicy.enabled && (snapPolicy.targets || []).length === 0 ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, "开着但一个容器都没选，等于没开。") : null,
-        snapError ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, snapError) : null,
-        snapEvents.length > 0 ? h(
-          "div",
-          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } },
-          "最近：" + snapEvents.slice(-3).map((event) => event.text).join(" / ")
-        ) : null
-      )
-    );
-    const backupCard = !policy ? null : h(
-      "div",
-      { "data-cm-card": "" },
-      h(
-        "div",
-        { "data-cm-line": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "自动备份"),
-        h("div", { "data-cm-grow": "" }),
-        h("button", {
-          "data-cm-btn": "",
-          disabled: busy,
-          ...policy.enabled ? { "data-primary": "" } : {},
-          onClick: () => savePolicy({ enabled: !policy.enabled })
-        }, policy.enabled ? "已开启，点一下关掉" : "关着的，点一下开启")
-      ),
-      h(
-        "div",
-        { "data-cm-dim": "", style: { marginTop: "4px" } },
-        "到点自动导出选中的容器，并按「留几份 / 留几天」删旧归档。只做 LXC —— Podman 的备份正解是 compose 文件加卷，不假装打包 rootfs。"
-      ),
-      h(
-        "div",
-        { "data-cm-facts": "", style: { marginTop: "8px", flexWrap: "wrap" } },
-        h("span", { "data-cm-dim": "" }, "要备份的容器："),
-        containers.length === 0 ? h("span", { "data-cm-dim": "" }, "（没有 LXC 容器）") : containers.map((container) => h("button", {
-          key: container.name,
-          "data-cm-chip": "",
-          ...(policy.targets || []).includes(container.name) ? { "data-on": "" } : {},
-          onClick: () => toggleTarget(container.name)
-        }, container.name))
-      ),
-      h(
-        "div",
-        { "data-cm-formrow": "", style: { marginTop: "8px" } },
-        h(
-          "label",
-          { "data-cm-dim": "" },
-          "每 ",
-          h("input", {
-            "data-cm-input": "",
-            style: { width: "70px" },
-            type: "number",
-            min: 1,
-            max: 720,
-            value: policy.everyHours,
-            onChange: (event) => setPolicy({ ...policy, everyHours: Number(event.target.value) || 1 }),
-            onBlur: () => savePolicy({ everyHours: policy.everyHours })
-          }),
-          " 小时一次"
-        ),
-        h(
-          "label",
-          { "data-cm-dim": "" },
-          "留 ",
-          h("input", {
-            "data-cm-input": "",
-            style: { width: "70px" },
-            type: "number",
-            min: 1,
-            max: 64,
-            value: policy.keepCount,
-            onChange: (event) => setPolicy({ ...policy, keepCount: Number(event.target.value) || 1 }),
-            onBlur: () => savePolicy({ keepCount: policy.keepCount })
-          }),
-          " 份"
-        ),
-        h(
-          "label",
-          { "data-cm-dim": "" },
-          "且不超过 ",
-          h("input", {
-            "data-cm-input": "",
-            style: { width: "70px" },
-            type: "number",
-            min: 1,
-            max: 3650,
-            value: policy.keepDays,
-            onChange: (event) => setPolicy({ ...policy, keepDays: Number(event.target.value) || 1 }),
-            onBlur: () => savePolicy({ keepDays: policy.keepDays })
-          }),
-          " 天"
-        ),
-        h("button", { "data-cm-btn": "", disabled: busy, onClick: runBackupNow }, busy ? "跑…" : "现在跑一轮")
-      ),
-      policy.enabled && (policy.targets || []).length === 0 ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, "开着但一个容器都没选，等于没开。上面点容器名加进来。") : null,
-      due.length > 0 ? h(
-        "div",
-        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } },
-        "现在到期的：" + due.map((item) => item.name + (item.lastAt ? "（上次 " + clockText(item.lastAt) + "）" : "（还没导过）")).join("、")
-      ) : h("div", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } }, "现在没有到期的。"),
-      policyError ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, policyError) : null,
-      events.length > 0 ? h(
-        "div",
-        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } },
-        "最近：" + events.slice(-3).map((event) => event.text).join(" / ")
-      ) : null
-    );
-    return h(
-      "div",
-      null,
-      snapshotCard,
-      backupCard,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "导出容器"),
-        h(
-          "div",
-          { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
-          "导出的是整份 rootfs：ext4 + loop 上一个 8G 容器就是 8G 归档，慢也占盘。",
-          "归档落在宿主的备份目录里，容器本身不动。"
-        ),
-        error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          h(
-            "select",
-            {
-              "data-cm-select": "",
-              value: pick,
-              disabled: busy,
-              onChange: (event) => setPick(event.target.value)
-            },
-            h("option", { value: "" }, "选一个容器…"),
-            ...containers.map((container) => h(
-              "option",
-              { key: container.name, value: container.name },
-              container.name + (container.state === "running" ? "（运行中）" : "")
-            ))
-          ),
-          h("input", {
-            "data-cm-input": "",
-            style: { flex: "1", minWidth: "200px" },
-            placeholder: "归档目录（留空 = 默认 /var/lib/dsh-container-manager/exports）",
-            value: dir,
-            onChange: (event) => setDir(event.target.value)
-          }),
-          h(
-            "button",
-            { "data-cm-btn": "", "data-primary": "", disabled: busy || !pick, onClick: doExport },
-            busy ? "处理中…" : "导出"
-          ),
-          h("button", { "data-cm-btn": "", disabled: busy, onClick: () => load() }, "刷新")
-        ),
-        h(
-          "label",
-          { "data-cm-checkline": "" },
-          h("input", {
-            type: "checkbox",
-            checked: instanceOnly,
-            onChange: (event) => setInstanceOnly(event.target.checked)
-          }),
-          "只导实例，不带快照（推荐）"
-        )
-      ),
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "从归档导入"),
-        h(
-          "div",
-          { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
-          "归档必须是 lxc export 产出的 .tar / .tar.gz / .tar.xz；导入后的容器是停止状态，名字不能和现有的重。"
-        ),
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          h("input", {
-            "data-cm-input": "",
-            style: { flex: "2", minWidth: "240px" },
-            placeholder: "归档绝对路径，例如 /var/lib/dsh-container-manager/exports/xxx.tar.gz",
-            value: importFile,
-            onChange: (event) => setImportFile(event.target.value)
-          }),
-          h("input", {
-            "data-cm-input": "",
-            placeholder: "新容器名",
-            value: importName,
-            onChange: (event) => setImportName(event.target.value)
-          }),
-          h(
-            "button",
-            { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: doImport },
-            busy ? "处理中…" : "导入"
-          )
-        )
-      ),
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "归档（" + items.length + "）"),
-        loading ? h("div", { "data-cm-dim": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-dim": "" }, "这个目录里还没有归档。") : archiveTable()
-      )
     );
   }
 
@@ -6654,7 +4269,3518 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     );
   }
 
-  // src/client/index.js
+  // src/client/podman.js
+  var COMPOSE_REFRESH_MS = 12e3;
+  function SecretsPane({ nodeId, onToast }) {
+    const [data, setData] = react_default.useState(null);
+    const [error, setError] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const [draftName, setDraftName] = react_default.useState("");
+    const [draftValue, setDraftValue] = react_default.useState("");
+    const [removing, setRemoving] = react_default.useState("");
+    const load = react_default.useCallback(async () => {
+      setBusy(true);
+      setError("");
+      try {
+        setData(await jget("/secrets?node=" + encodeURIComponent(nodeId)));
+      } catch (err) {
+        setData(null);
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    }, [nodeId]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function create() {
+      const name = draftName.trim();
+      if (!name || !draftValue) return;
+      setError("");
+      try {
+        await jpost("/secrets/create", { node: nodeId, name, value: draftValue });
+        setDraftName("");
+        setDraftValue("");
+        if (onToast) onToast("建好了 " + name);
+        load();
+      } catch (err) {
+        setError("建不了：" + (err && err.message ? err.message : String(err)));
+      }
+    }
+    async function remove(name) {
+      setError("");
+      try {
+        await jpost("/secrets/delete", { node: nodeId, name });
+        setRemoving("");
+        if (onToast) onToast("删掉了 " + name);
+        load();
+      } catch (err) {
+        setError("删不掉：" + (err && err.message ? err.message : String(err)));
+      }
+    }
+    const items = data && Array.isArray(data.items) ? data.items : [];
+    return h(
+      "div",
+      { "data-cm-secrets": "" },
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "Podman secret"),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginTop: "4px" } },
+          "值写完就再也读不回来（podman 本身不给回读），所以这里只列名字。挂到容器上用 --secret 名字。"
+        ),
+        h(
+          "div",
+          { "data-cm-formrow": "", style: { marginTop: "10px" } },
+          h("input", {
+            "data-cm-input": "",
+            value: draftName,
+            placeholder: "名字，例如 db-password",
+            onChange: (event) => setDraftName(event.target.value)
+          }),
+          h("input", {
+            "data-cm-input": "",
+            type: "password",
+            value: draftValue,
+            placeholder: "值（只在这台浏览器里待一会）",
+            onChange: (event) => setDraftValue(event.target.value)
+          }),
+          h("button", {
+            "data-cm-btn": "",
+            "data-primary": "",
+            disabled: busy || !draftName.trim() || !draftValue,
+            onClick: create
+          }, "建")
+        ),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "4px" } },
+          "新建只从面板走：AI 那边（container_secret）会被明确拒绝，密钥不该经过模型。"
+        )
+      ),
+      error ? h("div", { "data-cm-warn": "" }, error) : null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        busy && !data ? h("div", { "data-cm-dim": "" }, "读…") : null,
+        items.length === 0 && data ? h("div", { "data-cm-dim": "" }, "还没有 secret。") : null,
+        items.map((item) => h(
+          "div",
+          { key: item.id || item.name, "data-cm-srow": "" },
+          h(
+            "div",
+            { "data-cm-grow": "" },
+            h("div", { "data-cm-qname": "" }, item.name),
+            h(
+              "div",
+              { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+              [item.driver, "建 " + item.createdAt, item.updatedAt && item.updatedAt !== item.createdAt ? "改 " + item.updatedAt : ""].filter(Boolean).join(" · ")
+            )
+          ),
+          removing === item.name ? h(
+            "span",
+            { "data-cm-facts": "" },
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", "data-danger": "", onClick: () => remove(item.name) }, "真删"),
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => setRemoving("") }, "算了")
+          ) : h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => setRemoving(item.name) }, "删")
+        ))
+      )
+    );
+  }
+  var QUADLET_SAMPLE = [
+    "[Unit]",
+    "Description=demo container",
+    "",
+    "[Container]",
+    "Image=docker.io/library/alpine:3.22",
+    "PublishPort=8080:80",
+    "Volume=demo-data.volume:/data",
+    "",
+    "[Install]",
+    "WantedBy=default.target"
+  ].join("\n");
+  function PodsPane({ nodeId, onToast, onPending }) {
+    const [pods, setPods] = react_default.useState([]);
+    const [error, setError] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const [name, setName] = react_default.useState("");
+    const [share, setShare] = react_default.useState("");
+    const load = react_default.useCallback(async () => {
+      if (!nodeId) return;
+      try {
+        setPods(await jget("/pods?node=" + encodeURIComponent(nodeId)));
+        setError("");
+      } catch (err) {
+        setError(err && err.message ? err.message : String(err));
+      }
+    }, [nodeId]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function act(action, podName) {
+      setBusy(true);
+      setError("");
+      try {
+        const result = await jpost("/pods/action", { node: nodeId, name: podName, action });
+        if (result && result.status === "pending") {
+          if (onPending) onPending();
+          if (onToast) onToast("删除 Pod 已挂起，去待确认里点一下");
+        } else {
+          if (onToast) onToast("Pod " + podName + "：" + action + " 完成");
+          await load();
+        }
+      } catch (err) {
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function create() {
+      if (!name.trim()) {
+        setError("先填 Pod 名。");
+        return;
+      }
+      setBusy(true);
+      setError("");
+      try {
+        await jpost("/pods", { node: nodeId, name: name.trim(), share: share.trim() });
+        setName("");
+        setShare("");
+        if (onToast) onToast("Pod 已创建");
+        await load();
+      } catch (err) {
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    }
+    return h(
+      "div",
+      { "data-cm-quadlet": "" },
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "Podman Pod"),
+        h("div", { "data-cm-dim": "" }, "Pod 让一组容器共享网络、PID 等 namespace。当前 compose 路径仍固定 --in-pod=false。"),
+        h(
+          "div",
+          { "data-cm-formrow": "", style: { marginTop: "8px" } },
+          field("Pod 名", h("input", { "data-cm-input": "", value: name, onChange: (event) => setName(event.target.value) })),
+          field("共享 namespace（可选）", h("input", { "data-cm-input": "", value: share, placeholder: "net,pid", onChange: (event) => setShare(event.target.value) }))
+        ),
+        h(
+          "div",
+          { "data-cm-actions": "" },
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !nodeId, onClick: create }, busy ? "处理中…" : "创建 Pod"),
+          h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新")
+        )
+      ),
+      error ? h("div", { "data-cm-warn": "" }, error) : null,
+      pods.length === 0 ? h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "还没有 Pod。")) : h(
+        "div",
+        { "data-cm-card": "" },
+        pods.map((pod) => h(
+          "div",
+          { key: pod.id || pod.name, "data-cm-qrow": "" },
+          h("span", { "data-cm-dot": "", ...pod.state === "running" ? { "data-on": "" } : { "data-off": "" } }),
+          h(
+            "div",
+            { "data-cm-grow": "" },
+            h("div", { "data-cm-qname": "" }, pod.name),
+            h("div", { "data-cm-dim": "", "data-cm-qmeta": "" }, [pod.status, pod.containers + " 个容器", pod.infraId ? "infra " + pod.infraId.slice(0, 12) : ""].filter(Boolean).join(" · "))
+          ),
+          h(
+            "span",
+            { "data-cm-facts": "" },
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("start", pod.name) }, "启动"),
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("stop", pod.name) }, "停止"),
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", "data-danger": "", disabled: busy, onClick: () => act("remove", pod.name) }, "删除")
+          )
+        ))
+      )
+    );
+  }
+  function QuadletPane({ nodeId, onToast }) {
+    const [data, setData] = react_default.useState(null);
+    const [error, setError] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const load = react_default.useCallback(async () => {
+      setBusy(true);
+      setError("");
+      try {
+        setData(await jget("/quadlets?node=" + encodeURIComponent(nodeId)));
+      } catch (err) {
+        setData(null);
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    }, [nodeId]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function act(op, unit) {
+      setError("");
+      try {
+        const result = await jpost("/quadlets/" + op, { node: nodeId, unit });
+        if (onToast) onToast(result && result.unit ? "已 " + op + " " + result.unit : "unit 已重新生成");
+        load();
+      } catch (err) {
+        setError(err && err.message ? err.message : String(err));
+      }
+    }
+    if (error && !data) {
+      return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, error));
+    }
+    if (!data) return h("div", { "data-cm-dim": "" }, busy ? "读 quadlet 目录…" : "还没有数据。");
+    const supported = data.supported === true;
+    const items = Array.isArray(data.items) ? data.items : [];
+    const dirs = Array.isArray(data.dirs) ? data.dirs : [];
+    const head = h(
+      "div",
+      { "data-cm-card": "" },
+      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "Quadlet"),
+      h(
+        "div",
+        { "data-cm-dim": "" },
+        supported ? "systemd 管的容器定义。改完文件要「重新生成」才生效。" : "这台机还用不了 Quadlet。"
+      ),
+      supported ? h(
+        "div",
+        { "data-cm-facts": "", style: { marginTop: "8px", justifyContent: "flex-start" } },
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => act("reload") }, "重新生成 unit"),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, busy ? "读…" : "刷新")
+      ) : h("div", { "data-cm-hintbox": "", style: { marginTop: "8px" } }, data.reason || ""),
+      h("div", { "data-cm-dim": "", style: { marginTop: "6px" } }, "目录：" + dirs.join("  /  ")),
+      supported ? null : h(
+        "details",
+        { "data-cm-dsec": "", style: { marginTop: "10px" } },
+        h("summary", {}, "Quadlet 文件长这样（Podman 4.4+ 才有生成器）"),
+        h("pre", { "data-cm-dout": "" }, QUADLET_SAMPLE)
+      )
+    );
+    if (!supported || items.length === 0) {
+      return h(
+        "div",
+        { "data-cm-quadlet": "" },
+        head,
+        supported ? h(
+          "div",
+          { "data-cm-card": "" },
+          h("div", { "data-cm-dim": "" }, "这些目录里还没有 quadlet 文件。")
+        ) : null,
+        error ? h("div", { "data-cm-warn": "" }, error) : null
+      );
+    }
+    return h(
+      "div",
+      { "data-cm-quadlet": "" },
+      head,
+      error ? h("div", { "data-cm-warn": "" }, error) : null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        items.map((item) => h(
+          "div",
+          { key: item.path, "data-cm-qrow": "" },
+          h("span", { "data-cm-dot": "", ...item.state && item.state.activeState === "active" ? { "data-on": "" } : item.state && item.state.loadState === "not-found" ? { "data-bad": "" } : { "data-off": "" } }),
+          h(
+            "div",
+            { "data-cm-grow": "" },
+            h(
+              "div",
+              { "data-cm-qname": "" },
+              item.unit,
+              h(
+                "span",
+                { "data-cm-dim": "", style: { marginLeft: "8px" } },
+                item.state ? item.state.activeState + " / " + item.state.loadState : "状态问不到"
+              )
+            ),
+            h(
+              "div",
+              { "data-cm-dim": "", "data-cm-qmeta": "" },
+              [
+                item.file,
+                item.image || "",
+                item.pod ? "pod " + item.pod : "",
+                item.publish && item.publish.length ? item.publish.join(" ") : ""
+              ].filter(Boolean).join(" · ")
+            )
+          ),
+          supported ? h(
+            "span",
+            { "data-cm-facts": "" },
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("start", item.unit) }, "启动"),
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => act("stop", item.unit) }, "停止")
+          ) : null
+        ))
+      )
+    );
+  }
+  function ProjectsPane({ onOpenContainer, onPending }) {
+    const [data, setData] = react_default.useState(null);
+    const [runtime, setRuntime] = react_default.useState(null);
+    const [error, setError] = react_default.useState(null);
+    const [loading, setLoading] = react_default.useState(true);
+    const [busy, setBusy] = react_default.useState(false);
+    const [toast, setToast] = react_default.useState(null);
+    const [selected, setSelected] = react_default.useState(null);
+    const [detail, setDetail] = react_default.useState(null);
+    const [tab, setTab] = react_default.useState("services");
+    const [rootDraft, setRootDraft] = react_default.useState("");
+    const [portTarget, setPortTarget] = react_default.useState(null);
+    const [recreateTarget, setRecreateTarget] = react_default.useState("");
+    const alive = react_default.useRef(true);
+    const rootTouched = react_default.useRef(false);
+    const refresh = react_default.useCallback(async () => {
+      try {
+        const list = await jget("/compose/projects");
+        if (!alive.current) return;
+        setData(list);
+        setError(null);
+        if (!rootTouched.current) setRootDraft(list && list.layout ? list.layout.root || "" : "");
+      } catch (e) {
+        if (!alive.current) return;
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        if (alive.current) setLoading(false);
+      }
+      try {
+        const rt = await jget("/compose/runtime");
+        if (alive.current) setRuntime(rt);
+      } catch {
+        if (alive.current) setRuntime(null);
+      }
+    }, []);
+    react_default.useEffect(() => {
+      alive.current = true;
+      refresh();
+      let timer = null;
+      const tick = () => {
+        timer = setTimeout(() => {
+          if (document.hidden) {
+            tick();
+            return;
+          }
+          refresh().then(tick, tick);
+        }, COMPOSE_REFRESH_MS);
+      };
+      timer = setTimeout(tick, COMPOSE_REFRESH_MS);
+      return () => {
+        alive.current = false;
+        if (timer) clearTimeout(timer);
+      };
+    }, [refresh]);
+    react_default.useEffect(() => {
+      if (!toast) return void 0;
+      const timer = setTimeout(() => setToast(null), 6e3);
+      return () => clearTimeout(timer);
+    }, [toast]);
+    const openProject = async (name) => {
+      setSelected(name);
+      setTab("services");
+      setPortTarget(null);
+      setDetail(null);
+      try {
+        const value = await jget("/compose/projects/" + encodeURIComponent(name));
+        if (alive.current) setDetail(value);
+      } catch (e) {
+        if (alive.current) setToast({ bad: true, text: "读项目详情失败：" + (e && e.message ? e.message : String(e)) });
+      }
+    };
+    const reloadDetail = async (name) => {
+      const target = name || selected;
+      if (!target) return;
+      try {
+        const value = await jget("/compose/projects/" + encodeURIComponent(target));
+        if (alive.current) setDetail(value);
+      } catch {
+      }
+    };
+    async function act(promise, successText) {
+      setBusy(true);
+      try {
+        const result = await promise;
+        if (result && result.status === "pending") {
+          setToast("已挂起，在下面「待确认」里点一次才执行：" + (result.message || result.summary || ""));
+          if (onPending) onPending();
+        } else if (result && result.ok === false) {
+          setToast({ bad: true, text: (result.message || "没成功") + (result.hint ? " " + result.hint : "") });
+        } else if (successText) {
+          setToast(successText);
+        }
+        await refresh();
+        await reloadDetail();
+        return result;
+      } catch (e) {
+        setToast({ bad: true, text: e && e.message ? e.message : String(e) });
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function saveRoot() {
+      const value = rootDraft.trim();
+      if (!value) return;
+      setBusy(true);
+      try {
+        const saved = await jpost("/config", { compose: { root: value } });
+        rootTouched.current = false;
+        setToast("根目录已保存：" + value + "（podman/ 与 lxc/ 会在下面自动出现）");
+        if (saved && saved.layout && saved.layout.problem) {
+          setToast({ bad: true, text: "目录建不了：" + (saved.layout.problem.detail || "") + (saved.layout.problem.hint ? " — " + saved.layout.problem.hint : "") });
+        }
+        await refresh();
+      } catch (e) {
+        setToast({ bad: true, text: e && e.message ? e.message : String(e) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    function projectName(project) {
+      return project && (project.name || project.projectName) || "";
+    }
+    function projectPorts(project) {
+      const ports = [];
+      for (const service of project.services || []) {
+        for (const port of service.expectedPorts || []) {
+          if (port && port.raw) ports.push(port.raw);
+        }
+      }
+      return ports;
+    }
+    const projects = data && Array.isArray(data.projects) ? data.projects : [];
+    const orphans = data && Array.isArray(data.orphans) ? data.orphans : [];
+    const leftChildren = [];
+    leftChildren.push(h(
+      "div",
+      { key: "root", "data-cm-search": "", style: { display: "flex", gap: "6px" } },
+      h("input", {
+        key: "root-input",
+        placeholder: "容器根目录（如 /opt/dsh-container）",
+        value: rootDraft,
+        onChange: (event) => {
+          rootTouched.current = true;
+          setRootDraft(event.target.value);
+        },
+        onKeyDown: (event) => {
+          if (event.key === "Enter") saveRoot();
+        }
+      }),
+      h("button", {
+        key: "root-save",
+        "data-cm-btn": "",
+        disabled: busy || !rootDraft.trim(),
+        onClick: saveRoot
+      }, "存")
+    ));
+    if (selected && detail) {
+      leftChildren.push(h(
+        "div",
+        { key: "back", "data-cm-search": "", style: { display: "flex", gap: "6px" } },
+        h("button", { key: "back-btn", "data-cm-btn": "", onClick: () => {
+          setSelected(null);
+          setDetail(null);
+          setTab("services");
+        } }, "← 全部项目")
+      ));
+    }
+    const rows = [];
+    for (const project of projects) {
+      const name = projectName(project);
+      const running = project.counts ? project.counts.running : 0;
+      const total = project.counts ? project.counts.total : 0;
+      const ports = projectPorts(project);
+      rows.push(h(
+        "button",
+        {
+          key: "p-" + name,
+          "data-cm-projcard": "",
+          ...selected === name ? { "data-on": "" } : {},
+          onClick: () => openProject(name)
+        },
+        h(
+          "div",
+          { "data-cm-line": "" },
+          h(Dot, { tone: project.broken ? "warn" : running > 0 ? "on" : "off" }),
+          h("strong", null, name),
+          h("div", { "data-cm-grow": "" }),
+          h("span", {
+            "data-cm-tag": "",
+            ...project.broken ? { "data-bad": "" } : running > 0 ? { "data-ok": "" } : {}
+          }, project.broken ? "读不了" : running + "/" + total)
+        ),
+        h(
+          "div",
+          { key: "meta", "data-cm-dim": "", style: { marginTop: "4px", fontSize: "var(--cm-f-xs)" } },
+          project.broken ? project.problem || "compose 文件有问题" : [project.fileName, project.stale ? "文件比容器新" : null].filter(Boolean).join(" · ")
+        ),
+        ports.length > 0 ? h(
+          "div",
+          { key: "ports", "data-cm-dim": "", style: { marginTop: "2px", fontSize: "var(--cm-f-xs)", wordBreak: "break-all" } },
+          ports.slice(0, 5).join("  ") + (ports.length > 5 ? "  …" : "")
+        ) : null
+      ));
+    }
+    if (rows.length === 0) {
+      rows.push(h(
+        "div",
+        { key: "no-project", "data-cm-hintbox": "" },
+        loading ? "读取中…" : "这个目录下还没有 compose 项目。建一个子目录，把 docker-compose.yml 放进去就会出现在这里。"
+      ));
+    }
+    leftChildren.push(h("div", { key: "scroll", "data-cm-scroll": "" }, ...rows));
+    if (orphans.length > 0) {
+      leftChildren.push(h(
+        "div",
+        { key: "orphans", "data-cm-group": "", style: { borderTop: "1px solid var(--cm-line)" } },
+        h("div", { "data-cm-ghead": "" }, "未分组容器"),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { padding: "0 6px 6px", fontSize: "var(--cm-f-xs)" } },
+          orphans.length + " 个容器不属于任何项目（手工 podman run 的）。"
+        ),
+        ...orphans.slice(0, 8).map((item) => h(
+          "div",
+          {
+            key: "o-" + item.name,
+            "data-cm-row": "",
+            onClick: () => onOpenContainer && onOpenContainer(item.nodeId, item.name)
+          },
+          h(Dot, { tone: item.running ? "on" : "off" }),
+          h(
+            "div",
+            { "data-cm-rmain": "" },
+            h("div", { "data-cm-rname": "" }, item.name),
+            h("div", { "data-cm-rmeta": "" }, [item.state, item.image].filter(Boolean).join(" · "))
+          )
+        ))
+      ));
+    }
+    const left = h("div", { key: "left", "data-cm-list": "" }, ...leftChildren);
+    function emptyState() {
+      return h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "项目"),
+        h(
+          "div",
+          { "data-cm-dim": "" },
+          projects.length === 0 ? "还没有项目。基础目录下的每个一级子目录，只要里面有 compose 文件，就会成为一个项目。" : "从左边选一个项目，看它的服务、端口和 YAML。"
+        ),
+        h(
+          "div",
+          { "data-cm-hintbox": "" },
+          "一个目录一个项目：compose.yaml / compose.yml / docker-compose.yaml / docker-compose.yml 都认，优先取第一个匹配。"
+        )
+      );
+    }
+    function runtimeCard() {
+      if (!runtime) return null;
+      if (runtime.ready) return null;
+      return h(
+        "div",
+        { "data-cm-card": "", style: { borderColor: "color-mix(in srgb,var(--cm-warn) 50%,transparent)" } },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "podman-compose 还没就绪"),
+        h("div", { "data-cm-dim": "" }, runtime.hint || "需要在本机建一个 venv 并装上 podman-compose。"),
+        h(
+          "div",
+          { "data-cm-line": "", style: { marginTop: "8px" } },
+          h("button", {
+            "data-cm-btn": "",
+            "data-primary": "",
+            disabled: busy,
+            onClick: () => act(jpost("/compose/runtime/install"), "装好了")
+          }, "一键安装"),
+          h(
+            "span",
+            { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+            "会建 " + (runtime.venv || "venv") + " 并装 podman-compose " + (runtime.expected || "") + "，要联网，可能几分钟。"
+          )
+        )
+      );
+    }
+    function detailView() {
+      if (!selected) return emptyState();
+      if (!detail) return h("div", { "data-cm-empty": "" }, "读取中…");
+      const name = projectName(detail);
+      const counts = detail.counts || { running: 0, total: 0 };
+      return h(
+        "div",
+        null,
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h(
+            "div",
+            { "data-cm-line": "" },
+            h(Dot, { tone: counts.running > 0 ? "on" : "off" }),
+            h("strong", { style: { fontSize: "var(--cm-f-lg)" } }, name),
+            h("span", { "data-cm-dim": "" }, counts.running + "/" + counts.total + " 个服务在跑"),
+            h("div", { "data-cm-grow": "" }),
+            h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/up"), "已启动") }, "启动"),
+            h("button", { "data-cm-btn": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/restart"), "已重启") }, "重启"),
+            h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/down"), "已停止") }, "停止"),
+            h("button", { "data-cm-btn": "", disabled: busy, onClick: () => act(jpost("/compose/projects/" + encodeURIComponent(name) + "/adopt"), "已接管") }, "接管现有容器")
+          ),
+          h(
+            "div",
+            { "data-cm-hintbox": "" },
+            "文件：" + (detail.file || "") + (detail.stale ? "（比容器新，改完记得重建）" : "")
+          ),
+          detail.unsupported && detail.unsupported.length > 0 ? h(
+            "div",
+            { "data-cm-warn": "", style: { marginTop: "6px" } },
+            "这些键本插件还不支持：" + detail.unsupported.map((item) => (item.service ? item.service + "." : "") + item.key).join("、")
+          ) : null
+        ),
+        h(
+          "div",
+          { "data-cm-tabs": "", style: { paddingLeft: 0 } },
+          ...["services", "yaml", "logs"].map((key) => h("button", {
+            key,
+            "data-cm-tab": "",
+            ...tab === key ? { "data-on": "" } : {},
+            onClick: () => setTab(key)
+          }, key === "services" ? "服务" : key === "yaml" ? "YAML" : "日志"))
+        ),
+        tab === "yaml" ? h(YamlEditor, { key: "yaml:" + name, projectName: name, onSaved: () => {
+          reloadDetail(name);
+          refresh();
+        } }) : tab === "logs" ? h(ProjectLogs, { key: "logs:" + name, projectName: name, services: (detail.services || []).map((item) => item.name) }) : servicesView(detail, name)
+      );
+    }
+    function servicesView(project, name) {
+      const services = project.services || [];
+      if (services.length === 0) return h("div", { "data-cm-empty": "" }, "这个 compose 文件里没有服务。");
+      return h(
+        "div",
+        null,
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h(
+            "table",
+            { "data-cm-table": "" },
+            h("thead", null, h(
+              "tr",
+              null,
+              h("th", null, "服务"),
+              h("th", null, "镜像"),
+              h("th", null, "状态"),
+              h("th", null, "端口"),
+              h("th", null, "")
+            )),
+            h("tbody", null, ...services.map((service) => h(
+              "tr",
+              { key: service.name },
+              h("td", null, service.name),
+              h("td", { "data-cm-dim": "" }, service.image || "—"),
+              h("td", null, h("span", {
+                "data-cm-tag": "",
+                ...service.state === "running" ? { "data-ok": "" } : service.state === "missing" ? { "data-bad": "" } : {}
+              }, service.state)),
+              h("td", null, (service.expectedPorts || []).map((port) => port.raw).join(", ") || "—"),
+              h("td", null, h(
+                "span",
+                { "data-cm-facts": "" },
+                h("button", {
+                  "data-cm-btn": "",
+                  "data-cm-compact": "",
+                  disabled: busy,
+                  onClick: () => setPortTarget(portTarget === service.name ? null : service.name)
+                }, "改端口"),
+                project.rollbacks && project.rollbacks[name + "/" + service.name] ? h("button", {
+                  "data-cm-btn": "",
+                  "data-cm-compact": "",
+                  disabled: busy,
+                  title: "回滚到上次拉新重建前的镜像",
+                  onClick: () => act(
+                    jpost("/compose/projects/" + encodeURIComponent(name) + "/services/" + encodeURIComponent(service.name) + "/rollback"),
+                    "已回滚 " + service.name
+                  )
+                }, "回滚") : null,
+                recreateTarget === service.name ? h(
+                  "span",
+                  { "data-cm-facts": "" },
+                  h("button", {
+                    "data-cm-btn": "",
+                    "data-cm-compact": "",
+                    "data-danger": "",
+                    disabled: busy,
+                    onClick: () => act(
+                      jpost("/compose/projects/" + encodeURIComponent(name) + "/services/" + encodeURIComponent(service.name) + "/recreate"),
+                      "已重建 " + service.name
+                    ).then(() => setRecreateTarget(""))
+                  }, "确认重建"),
+                  h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => setRecreateTarget("") }, "算了")
+                ) : h("button", {
+                  "data-cm-btn": "",
+                  "data-cm-compact": "",
+                  disabled: busy,
+                  title: "先 pull 这个服务的镜像，再只重建它（别的服务不动）",
+                  onClick: () => setRecreateTarget(service.name)
+                }, "拉新重建")
+              ))
+            )))
+          )
+        ),
+        portTarget ? h(PortEditor, {
+          key: "ports:" + name + ":" + portTarget,
+          projectName: name,
+          service: services.find((item) => item.name === portTarget) || { name: portTarget, expectedPorts: [] },
+          onDone: () => {
+            setPortTarget(null);
+            reloadDetail(name);
+            refresh();
+          }
+        }) : null
+      );
+    }
+    const right = h(
+      "div",
+      { key: "right", "data-cm-detail": "", style: { flex: "1" } },
+      h(
+        "div",
+        { "data-cm-dbody": "" },
+        error ? h(
+          "div",
+          { "data-cm-card": "" },
+          h("div", { "data-cm-warn": "" }, "读不到项目：" + error),
+          h("div", { "data-cm-hintbox": "" }, "根目录没配或不可用时先在上面填一个。")
+        ) : h("div", null, h("div", { key: "runtime", style: { display: "contents" } }, runtimeCard()), h("div", { key: "main", style: { display: "contents" } }, detailView()))
+      )
+    );
+    const toastView = toast ? h("div", { key: "toast", "data-cm-toast": "", ...toast && toast.bad ? { "data-bad": "" } : {} }, toast && toast.text ? t(toast.text) : t(String(toast))) : null;
+    return h(
+      "div",
+      { "data-cm-body": "", style: { flex: "1", minHeight: "0" } },
+      left,
+      right,
+      toastView
+    );
+  }
+  function PortEditor({ projectName, service, onDone }) {
+    const current = (service.expectedPorts || []).map((port) => port.raw).join("\n");
+    const [text, setText] = react_default.useState(current);
+    const [busy, setBusy] = react_default.useState(false);
+    const [error, setError] = react_default.useState(null);
+    async function save() {
+      setBusy(true);
+      setError(null);
+      try {
+        const ports = text.split("\n").map((line) => line.trim()).filter(Boolean);
+        const result = await jpost("/compose/projects/" + encodeURIComponent(projectName) + "/services/" + encodeURIComponent(service.name) + "/ports", { ports });
+        if (onDone) onDone(result);
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+    }
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "改 " + service.name + " 的端口"),
+      h(
+        "div",
+        { "data-cm-dim": "", style: { marginBottom: "6px" } },
+        "一行一个：宿主:容器，例如 8080:80；只写容器端口就表示随机映射；末尾加 /udp 走 UDP。"
+      ),
+      h("textarea", {
+        "data-cm-editor": "",
+        style: { minHeight: "90px" },
+        value: text,
+        placeholder: "8080:80\n127.0.0.1:9000:9000/udp",
+        onChange: (event) => setText(event.target.value)
+      }),
+      error ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, error) : null,
+      h(
+        "div",
+        { "data-cm-line": "", style: { marginTop: "8px" } },
+        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: save }, busy ? "保存中…" : "写回 compose 文件"),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => onDone && onDone(null) }, "取消"),
+        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, "写之前会备份，写之后要「重启」才生效。")
+      )
+    );
+  }
+  function YamlEditor({ projectName, onSaved }) {
+    const [text, setText] = react_default.useState("");
+    const [original, setOriginal] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const [error, setError] = react_default.useState(null);
+    const [note, setNote] = react_default.useState(null);
+    const [loading, setLoading] = react_default.useState(true);
+    react_default.useEffect(() => {
+      let alive = true;
+      jget("/compose/projects/" + encodeURIComponent(projectName) + "/yaml").then((value) => {
+        if (!alive) return;
+        setText(value.text || "");
+        setOriginal(value.text || "");
+        setNote("文件：" + value.file + "（备份 " + (value.backups || []).length + " 份）");
+      }).catch((e) => {
+        if (alive) setError(e && e.message ? e.message : String(e));
+      }).finally(() => {
+        if (alive) setLoading(false);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [projectName]);
+    async function save() {
+      setBusy(true);
+      setError(null);
+      try {
+        await jpost("/compose/projects/" + encodeURIComponent(projectName) + "/yaml", { text });
+        setOriginal(text);
+        setNote("已写回，旧文件有备份。");
+        if (onSaved) onSaved();
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (loading) return h("div", { "data-cm-empty": "" }, "读取中…");
+    const dirty = text !== original;
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-line": "" },
+        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !dirty, onClick: save }, busy ? "保存中…" : "保存"),
+        h("button", { "data-cm-btn": "", disabled: busy || !dirty, onClick: () => setText(original) }, "还原"),
+        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, dirty ? "有未保存的改动" : "没有改动"),
+        h("div", { "data-cm-grow": "" }),
+        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, note || "")
+      ),
+      error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
+      h("textarea", {
+        "data-cm-editor": "",
+        spellCheck: false,
+        value: text,
+        onChange: (event) => setText(event.target.value)
+      }),
+      h(
+        "div",
+        { "data-cm-hintbox": "" },
+        "保存时会先解析一遍：写坏了会报第几行第几列，文件不动。注释和别的服务都保留。"
+      )
+    );
+  }
+  function ProjectLogs({ projectName, services }) {
+    const [service, setService] = react_default.useState("");
+    const [text, setText] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const [error, setError] = react_default.useState(null);
+    const load = react_default.useCallback(async (target) => {
+      setBusy(true);
+      setError(null);
+      try {
+        const query = "/compose/projects/" + encodeURIComponent(projectName) + "/logs?tail=300" + (target ? "&service=" + encodeURIComponent(target) : "");
+        const value = await jget(query);
+        setText(value.text || "（没有输出）");
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+        setText("");
+      } finally {
+        setBusy(false);
+      }
+    }, [projectName]);
+    react_default.useEffect(() => {
+      load("");
+    }, [load]);
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h(
+        "div",
+        { "data-cm-line": "", style: { marginBottom: "8px" } },
+        h(
+          "select",
+          {
+            "data-cm-input": "",
+            value: service,
+            onChange: (event) => {
+              setService(event.target.value);
+              load(event.target.value);
+            }
+          },
+          h("option", { value: "" }, "全部服务"),
+          ...(services || []).map((name) => h("option", { key: name, value: name }, name))
+        ),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => load(service) }, busy ? "读取中…" : "刷新"),
+        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, "最近 300 行。")
+      ),
+      error ? h("div", { "data-cm-warn": "" }, error) : null,
+      h("pre", { "data-cm-logbox": "" }, text)
+    );
+  }
+  function ImagesPane({ nodeId, onToast, onPending }) {
+    const [items, setItems] = react_default.useState([]);
+    const [loading, setLoading] = react_default.useState(true);
+    const [error, setError] = react_default.useState(null);
+    const [busy, setBusy] = react_default.useState(false);
+    const [reference, setReference] = react_default.useState("");
+    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
+    const [searching, setSearching] = react_default.useState(false);
+    const [found, setFound] = react_default.useState(null);
+    const [updates, setUpdates] = react_default.useState(null);
+    const [checking, setChecking] = react_default.useState(false);
+    const [registryHost, setRegistryHost] = react_default.useState("");
+    const [registryUser, setRegistryUser] = react_default.useState("");
+    const [registryPass, setRegistryPass] = react_default.useState("");
+    const load = react_default.useCallback(async () => {
+      if (!nodeId) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const value = await jget("/images?node=" + encodeURIComponent(nodeId));
+        setItems(Array.isArray(value) ? value : []);
+        setError(null);
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setLoading(false);
+      }
+    }, [nodeId]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function loginRegistry() {
+      if (!registryHost.trim() || !registryUser.trim() || !registryPass) return;
+      setBusy(true);
+      try {
+        await jpost("/registry/login", { node: nodeId, registry: registryHost.trim(), username: registryUser.trim(), password: registryPass });
+        setRegistryPass("");
+        onToast && onToast("registry 登录成功");
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "登录失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function pull() {
+      const name = reference.trim();
+      if (!name) return;
+      setBusy(true);
+      try {
+        await jpost("/images/pull", { node: nodeId, reference: name });
+        onToast && onToast("已拉取 " + name);
+        setReference("");
+        await load();
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "拉取失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function checkUpdates() {
+      setChecking(true);
+      try {
+        const value = await jget("/image-updates?node=" + encodeURIComponent(nodeId) + "&limit=12");
+        const map = {};
+        for (const row of value && value.items || []) map[row.reference] = row;
+        setUpdates({ map, summary: value });
+      } catch (e) {
+        setUpdates({ map: {}, summary: { ok: false, reason: e && e.message ? e.message : String(e) } });
+      } finally {
+        setChecking(false);
+      }
+    }
+    const updateOf = (item) => updates && updates.map ? updates.map[item.reference] : null;
+    const UPDATE_LABEL = { current: "最新", stale: "有新版", unknown: "比不了" };
+    const UPDATE_TONE = { current: "on", stale: "warn", unknown: "off" };
+    async function search() {
+      const keyword = reference.trim();
+      if (!keyword) {
+        onToast && onToast({ bad: true, text: "先填个关键词，比如 nginx。" });
+        return;
+      }
+      setSearching(true);
+      try {
+        const value = await jget("/images/search?q=" + encodeURIComponent(keyword));
+        setFound(value && typeof value === "object" ? value : { ok: false, results: [], reason: "返回格式不对。" });
+      } catch (e) {
+        setFound({ ok: false, results: [], reason: e && e.message ? e.message : String(e) });
+      } finally {
+        setSearching(false);
+      }
+    }
+    async function remove(name) {
+      setBusy(true);
+      try {
+        const result = await jpost("/images/delete", { node: nodeId, reference: name });
+        if (result && result.status === "pending") {
+          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
+          if (onPending) onPending();
+        } else {
+          onToast && onToast("已删除 " + name);
+        }
+        setConfirmTarget(null);
+        await load();
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "删除失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    const searchItems = found && found.ok ? found.results.map((row) => h("button", {
+      key: row.name,
+      "data-cm-btn": "",
+      style: { justifyContent: "flex-start", textAlign: "left", fontFamily: "ui-monospace,Menlo,Consolas,monospace", fontSize: "var(--cm-f-xs)" },
+      onClick: () => {
+        setReference(row.name);
+        setFound(null);
+      }
+    }, row.name + (row.official ? "  ★官方" : "") + (row.pulls ? "  " + row.pulls + " pulls" : "") + (row.description ? "  — " + row.description.slice(0, 40) : ""))) : [];
+    const searchView = !found ? null : !found.ok ? h("div", { "data-cm-warn": "" }, "搜不了：" + (found.reason || "未知原因")) : searchItems.length === 0 ? h("div", { "data-cm-dim": "" }, "Docker Hub 上没搜到「" + reference.trim() + "」。") : h(
+      "div",
+      { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+      "点一个填进上面的框：",
+      h("div", { style: { marginTop: "4px", display: "flex", flexDirection: "column", gap: "2px" } }, ...searchItems)
+    );
+    if (!nodeId) return h("div", { "data-cm-empty": "" }, "没有可用的 Podman 节点。");
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "拉取镜像"),
+        h(
+          "div",
+          { "data-cm-line": "" },
+          h("input", {
+            "data-cm-input": "",
+            style: { flex: "1", minWidth: "220px" },
+            placeholder: "docker.io/library/alpine:latest",
+            value: reference,
+            onChange: (event) => setReference(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === "Enter") pull();
+            }
+          }),
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !reference.trim(), onClick: pull }, busy ? "处理中…" : "拉取"),
+          h("button", { "data-cm-btn": "", disabled: searching || !reference.trim(), onClick: search }, searching ? "搜…" : "搜一下")
+        ),
+        h("div", { "data-cm-hintbox": "" }, "镜像名要带 registry 或本地能解析到；拉取会走网络，慢的话多等一会。「搜一下」是去 Docker Hub 按关键词找，不通也不挡你直接填名字。"),
+        searchView ? h("div", { style: { marginTop: "8px" } }, searchView) : null
+      ),
+      h(
+        "details",
+        { "data-cm-card": "" },
+        h("summary", null, "登录私有 registry"),
+        h(
+          "div",
+          { "data-cm-formrow": "", style: { marginTop: "8px" } },
+          h("input", { "data-cm-input": "", placeholder: "registry.example.com", value: registryHost, onChange: (event) => setRegistryHost(event.target.value) }),
+          h("input", { "data-cm-input": "", placeholder: "用户名", value: registryUser, onChange: (event) => setRegistryUser(event.target.value) }),
+          h("input", { "data-cm-input": "", type: "password", placeholder: "密码", value: registryPass, onChange: (event) => setRegistryPass(event.target.value) }),
+          h("button", { "data-cm-btn": "", disabled: busy || !registryHost.trim() || !registryUser.trim() || !registryPass, onClick: loginRegistry }, "登录")
+        ),
+        h("div", { "data-cm-dim": "" }, "密码直接交给 podman login --password-stdin，不写入插件配置、审计或会话。")
+      ),
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h(
+          "div",
+          { "data-cm-line": "", style: { marginBottom: "8px" } },
+          h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "镜像（" + items.length + "）"),
+          h("div", { "data-cm-grow": "" }),
+          h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新"),
+          h("button", { "data-cm-btn": "", disabled: checking, onClick: checkUpdates }, checking ? "问仓库…" : "查更新")
+        ),
+        updates && updates.summary && updates.summary.items ? h(
+          "div",
+          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginBottom: "6px" } },
+          "查了 " + updates.summary.checked + " 个镜像，" + updates.summary.stale + " 个有新版" + (updates.summary.skipped > 0 ? "，还有 " + updates.summary.skipped + " 个这轮没查（一次最多 12 个）" : "") + (updates.summary.unknown > 0 ? "，" + updates.summary.unknown + " 个比不了" : "") + "。" + (updates.summary.hasSkopeo ? "" : " 本机没装 skopeo，远端 digest 问不到 —— 装上才能真的比。")
+        ) : null,
+        error ? h("div", { "data-cm-warn": "" }, error) : null,
+        loading ? h("div", { "data-cm-empty": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-empty": "" }, "还没有镜像。") : h(
+          "table",
+          { "data-cm-table": "" },
+          h("thead", null, h(
+            "tr",
+            null,
+            h("th", null, "镜像"),
+            h("th", null, "标签"),
+            h("th", null, "大小"),
+            h("th", null, "创建"),
+            h("th", null, "更新"),
+            h("th", null, "")
+          )),
+          h("tbody", null, ...items.map((item) => h(
+            "tr",
+            { key: item.reference },
+            h("td", null, item.repository),
+            h("td", { "data-cm-dim": "" }, item.tag),
+            h("td", null, item.size != null ? formatBytesShort(item.size) : "—"),
+            h("td", { "data-cm-dim": "" }, item.created ? String(item.created).replace("T", " ").slice(0, 19) : "—"),
+            h("td", null, updateOf(item) ? h(
+              "span",
+              { "data-cm-facts": "", title: updateOf(item).reason || "" },
+              h(Dot, { tone: UPDATE_TONE[updateOf(item).state] || "off" }),
+              UPDATE_LABEL[updateOf(item).state] || updateOf(item).state
+            ) : h("span", { "data-cm-dim": "" }, "—")),
+            h("td", null, h("button", {
+              "data-cm-btn": "",
+              "data-danger": "",
+              disabled: busy,
+              onClick: () => setConfirmTarget(item.reference)
+            }, "删除"))
+          )))
+        ),
+        confirmTarget ? h(
+          "div",
+          { "data-cm-warn": "", style: { marginTop: "8px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
+          h("span", null, "删除镜像 " + confirmTarget + "？还有容器在用它时会失败。确认后还要在下面「待确认」点一次。"),
+          h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => remove(confirmTarget) }, "确认删除"),
+          h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget(null) }, "算了")
+        ) : null
+      )
+    );
+  }
+  function VolumesPane({ nodeId, onToast, onPending }) {
+    const [items, setItems] = react_default.useState([]);
+    const [loading, setLoading] = react_default.useState(true);
+    const [error, setError] = react_default.useState(null);
+    const [busy, setBusy] = react_default.useState(false);
+    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
+    const load = react_default.useCallback(async () => {
+      if (!nodeId) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const value = await jget("/volumes?node=" + encodeURIComponent(nodeId));
+        setItems(Array.isArray(value) ? value : []);
+        setError(null);
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setLoading(false);
+      }
+    }, [nodeId]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function backup(name) {
+      const dir = window.prompt("备份目录（绝对路径）", "");
+      if (!dir) return;
+      setBusy(true);
+      try {
+        const result = await jpost("/volumes/backup", { node: nodeId, name, dir });
+        onToast && onToast(result && result.message ? result.message : "卷备份已入队");
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "备份失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function restore(name) {
+      const file = window.prompt("要恢复的归档绝对路径");
+      if (!file) return;
+      setBusy(true);
+      try {
+        const result = await jpost("/volumes/restore", { node: nodeId, name, file });
+        if (result && result.status === "pending") {
+          onToast && onToast("恢复已挂起，去待确认里点确认");
+          if (onPending) onPending();
+        } else {
+          onToast && onToast(result && result.message ? result.message : "卷恢复已入队");
+        }
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "恢复失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function remove(name) {
+      setBusy(true);
+      try {
+        const result = await jpost("/volumes/delete", { node: nodeId, name });
+        if (result && result.status === "pending") {
+          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
+          if (onPending) onPending();
+        } else {
+          onToast && onToast("已删除卷 " + name);
+        }
+        setConfirmTarget(null);
+        await load();
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "删除失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (!nodeId) return h("div", { "data-cm-empty": "" }, "没有可用的 Podman 节点。");
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h(
+        "div",
+        { "data-cm-line": "", style: { marginBottom: "8px" } },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "卷（" + items.length + "）"),
+        h("div", { "data-cm-grow": "" }),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新")
+      ),
+      h(
+        "div",
+        { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
+        "compose 项目里的「命名卷」会出现在这里；bind mount 用的是宿主目录，不在这。"
+      ),
+      error ? h("div", { "data-cm-warn": "" }, error) : null,
+      loading ? h("div", { "data-cm-empty": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-empty": "" }, "还没有卷。") : h(
+        "table",
+        { "data-cm-table": "" },
+        h("thead", null, h(
+          "tr",
+          null,
+          h("th", null, "名字"),
+          h("th", null, "驱动"),
+          h("th", null, "挂载点"),
+          h("th", null, "")
+        )),
+        h("tbody", null, ...items.map((item) => h(
+          "tr",
+          { key: item.name },
+          h(
+            "td",
+            null,
+            item.name,
+            item.anonymous ? h("span", { "data-cm-tag": "", "data-warn": "", style: { marginLeft: "6px" } }, "匿名") : null
+          ),
+          h("td", { "data-cm-dim": "" }, item.driver || "—"),
+          h("td", { "data-cm-dim": "", style: { wordBreak: "break-all" } }, item.mountpoint || "—"),
+          h("td", null, h(
+            "span",
+            { "data-cm-facts": "" },
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => backup(item.name) }, "备份"),
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: busy, onClick: () => restore(item.name) }, "恢复"),
+            h("button", {
+              "data-cm-btn": "",
+              "data-cm-compact": "",
+              "data-danger": "",
+              disabled: busy,
+              onClick: () => setConfirmTarget(item.name)
+            }, "删除")
+          ))
+        )))
+      ),
+      confirmTarget ? h(
+        "div",
+        { "data-cm-warn": "", style: { marginTop: "8px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
+        h("span", null, "删除卷 " + confirmTarget + "？里面的数据会一起没，找不回来。"),
+        h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => remove(confirmTarget) }, "确认删除"),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget(null) }, "算了")
+      ) : null
+    );
+  }
+
+  // src/client/lxc.js
+  function LxcCloneCard({ container, onToast }) {
+    const [name, setName] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const [error, setError] = react_default.useState(null);
+    const suggestion = container.name + "-copy";
+    async function run() {
+      const target = name.trim() || suggestion;
+      setBusy(true);
+      setError(null);
+      try {
+        const result = await jpost("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/clone", { newName: target });
+        const queued = noteJobResult(result);
+        onToast && onToast(queued || "已克隆成 " + (result && result.name ? result.name : target));
+        setName("");
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+    }
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "克隆"),
+      h(
+        "div",
+        { "data-cm-dim": "", style: { marginBottom: "8px" } },
+        "整份复制 rootfs 成一个新容器（停止状态）。源容器得先停掉；ext4 上很占磁盘。"
+      ),
+      error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
+      h(
+        "div",
+        { "data-cm-line": "" },
+        h("input", {
+          "data-cm-input": "",
+          style: { flex: "1", minWidth: "160px" },
+          placeholder: suggestion,
+          value: name,
+          onChange: (event) => setName(event.target.value)
+        }),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: run }, busy ? "克隆中…" : "克隆")
+      )
+    );
+  }
+  function LxcImagesPane({ nodeId, onToast, onPending }) {
+    const [data, setData] = react_default.useState(null);
+    const [error, setError] = react_default.useState(null);
+    const [loading, setLoading] = react_default.useState(true);
+    const [busy, setBusy] = react_default.useState(false);
+    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
+    const load = react_default.useCallback(async () => {
+      if (!nodeId) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const value = await jget("/images?node=" + encodeURIComponent(nodeId));
+        setData(value && typeof value === "object" && !Array.isArray(value) ? value : { images: [], count: 0, total: 0 });
+        setError(null);
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setLoading(false);
+      }
+    }, [nodeId]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function remove(name) {
+      setBusy(true);
+      try {
+        const result = await jpost("/images/delete", { node: nodeId, reference: name });
+        onToast && onToast(result && result.status === "pending" ? "已挂起，去下面「待确认」点确认才会真删。" : "已删除 " + name);
+        setConfirmTarget(null);
+        onPending && onPending();
+        await load();
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "删除失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (loading) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读取中…"));
+    if (error) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, error));
+    if (!nodeId) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, "没有可用的 LXC 节点。"));
+    const images = Array.isArray(data && data.images) ? data.images : [];
+    const root = data && data.root || "";
+    const totalText = humanBytes(data && data.total) || "0";
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "系统镜像缓存"),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginBottom: "8px" } },
+          "dsh 建的 LXC 容器都从这里取系统镜像。第一次建某个发行版会下载一份存下来，之后就是秒级。"
+        ),
+        h(
+          "div",
+          { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)", marginBottom: "10px", wordBreak: "break-all" } },
+          root + "　共 " + (data && data.count ? data.count : 0) + " 份 / " + totalText
+        ),
+        images.length === 0 ? h("div", { "data-cm-dim": "" }, "还没有缓存。建一个 LXC 容器就会在这里落一份。") : h("div", null, images.map((item) => h(
+          "div",
+          {
+            key: item.name,
+            style: { padding: "8px 0", borderTop: "1px solid var(--cm-line)" }
+          },
+          h(
+            "div",
+            { style: { display: "flex", gap: "8px", alignItems: "center" } },
+            h("strong", null, item.name),
+            item.expired ? h("span", { "data-cm-tag": "", "data-warn": "" }, "已过期") : null,
+            h("div", { "data-cm-grow": "" }),
+            h("span", { "data-cm-dim": "", "data-cm-mono": "" }, item.size || ""),
+            confirmTarget === item.name ? h(
+              "button",
+              { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => remove(item.name) },
+              busy ? "删除中…" : "确认删"
+            ) : h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => setConfirmTarget(item.name) }, "删除")
+          ),
+          h(
+            "div",
+            { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "2px" } },
+            [
+              item.distro + " " + item.release + " · " + item.arch,
+              item.expiry ? item.expired ? "缓存已过期，下次建会重新下载" : "有效到 " + new Date(item.expiry * 1e3).toLocaleDateString() : "",
+              item.mtime ? "下载于 " + new Date(item.mtime).toLocaleString() : ""
+            ].filter(Boolean).join("　")
+          )
+        )))
+      ),
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "说明"),
+        h(
+          "div",
+          { "data-cm-kv": "" },
+          h("b", null, "放哪"),
+          h("span", { "data-cm-mono": "" }, root || "（未配置）"),
+          h("b", null, "过期"),
+          h("span", null, "LXC 模板给每份缓存标了过期时间，到期后建容器会重新下载。"),
+          h("b", null, "删除"),
+          h("span", null, "删了下次建这个发行版要重新下一遍，所以走「待确认」。")
+        )
+      )
+    );
+  }
+  function LxcStoragePane({ nodeId, onToast }) {
+    const [data, setData] = react_default.useState(null);
+    const [error, setError] = react_default.useState(null);
+    const [loading, setLoading] = react_default.useState(true);
+    const [policy, setPolicy] = react_default.useState(null);
+    const [busy, setBusy] = react_default.useState(false);
+    react_default.useEffect(() => {
+      let alive = true;
+      if (!nodeId) {
+        setLoading(false);
+        return () => {
+          alive = false;
+        };
+      }
+      jget("/lxc/storage?node=" + encodeURIComponent(nodeId)).then((value) => {
+        if (alive) {
+          setData(value);
+          setPolicy(value.policy || null);
+          setError(null);
+        }
+      }).catch((e) => {
+        if (alive) setError(e && e.message ? e.message : String(e));
+      }).finally(() => {
+        if (alive) setLoading(false);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [nodeId]);
+    async function savePolicy() {
+      if (!policy) return;
+      setBusy(true);
+      try {
+        const saved = await jpost("/lxc/storage/policy", policy);
+        setPolicy(saved);
+        onToast && onToast("LXC 默认存储配置已保存");
+      } catch (e) {
+        onToast && onToast({ bad: true, text: "保存失败：" + (e && e.message ? e.message : String(e)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (loading) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读取中…"));
+    if (error) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, error));
+    if (!nodeId) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, "没有可用的 LXC 节点。"));
+    const disk = data && data.disk;
+    const images = data && data.images || { count: 0, size: "—" };
+    const containers = Array.isArray(data && data.containers) ? data.containers : [];
+    const containersTotal = humanBytes(data && data.containersTotal) || "—";
+    return h(
+      "div",
+      null,
+      policy ? h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "默认存储配置"),
+        h("div", { "data-cm-dim": "" }, "当前 helper 支持 loop 虚拟磁盘与 dir 目录后端；btrfs/zfs/lvm 要装对应工具后才会有秒级快照能力。"),
+        h(
+          "div",
+          { "data-cm-formrow": "", style: { marginTop: "8px" } },
+          h(
+            "label",
+            { "data-cm-dim": "" },
+            "新容器后端 ",
+            h("select", {
+              "data-cm-select": "",
+              value: policy.backend,
+              onChange: (event) => setPolicy({ ...policy, backend: event.target.value })
+            }, ...["loop", "dir"].map((value) => h("option", { key: value, value }, value)))
+          ),
+          h(
+            "label",
+            { "data-cm-dim": "" },
+            "loop 大小 ",
+            h("input", {
+              "data-cm-input": "",
+              style: { width: "90px" },
+              value: policy.diskSize,
+              disabled: policy.backend !== "loop",
+              onChange: (event) => setPolicy({ ...policy, diskSize: event.target.value.toUpperCase() })
+            })
+          ),
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: savePolicy }, "保存默认值")
+        ),
+        policy.backend === "dir" ? h("div", { "data-cm-hintbox": "" }, "dir 后端直接使用宿主目录，磁盘大小设置不生效；空间由所在分区决定。") : null
+      ) : null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "占位"),
+        h(
+          "div",
+          { "data-cm-kv": "" },
+          h("b", null, "镜像缓存"),
+          h("span", null, images.count + " 份 / " + (images.size || "—")),
+          h("b", null, "容器磁盘"),
+          h("span", null, containers.length + " 个容器 / " + containersTotal),
+          h("b", null, "分区"),
+          h("span", null, disk ? `${humanBytes(disk.used)} / ${humanBytes(disk.total)}（已用 ${disk.percent}%，剩 ${humanBytes(disk.free)}）` : "读不到"),
+          h("b", null, "根目录"),
+          h("span", { "data-cm-mono": "" }, data && data.root || "")
+        )
+      ),
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "每个容器的虚拟磁盘"),
+        containers.length === 0 ? h("div", { "data-cm-dim": "" }, "还没有容器。") : h("div", null, containers.map((item) => h(
+          "div",
+          {
+            key: item.name,
+            style: { padding: "8px 0", borderTop: "1px solid var(--cm-line)" }
+          },
+          h(
+            "div",
+            { style: { display: "flex", gap: "8px", alignItems: "center" } },
+            h("strong", null, item.name),
+            h("div", { "data-cm-grow": "" }),
+            h("span", { "data-cm-mono": "", "data-cm-dim": "" }, item.size || humanBytes(item.bytes))
+          ),
+          h(
+            "div",
+            { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "2px" } },
+            (item.disks || []).map((entry) => entry.file + " " + entry.size).join("　")
+          )
+        )))
+      )
+    );
+  }
+  function LxcBackupPane({ nodeId, containers, onToast, onPending }) {
+    const [items, setItems] = react_default.useState([]);
+    const [dir, setDir] = react_default.useState("");
+    const [error, setError] = react_default.useState(null);
+    const [loading, setLoading] = react_default.useState(true);
+    const [busy, setBusy] = react_default.useState(false);
+    const [pick, setPick] = react_default.useState("");
+    const [instanceOnly, setInstanceOnly] = react_default.useState(true);
+    const [importFile, setImportFile] = react_default.useState("");
+    const [importName, setImportName] = react_default.useState("");
+    const [policy, setPolicy] = react_default.useState(null);
+    const [policyError, setPolicyError] = react_default.useState("");
+    const [due, setDue] = react_default.useState([]);
+    const [events, setEvents] = react_default.useState([]);
+    const [snapPolicy, setSnapPolicy] = react_default.useState(null);
+    const [snapError, setSnapError] = react_default.useState("");
+    const [snapEvents, setSnapEvents] = react_default.useState([]);
+    const loadPolicy = react_default.useCallback(async () => {
+      try {
+        const value = await jget("/backup");
+        setPolicy(value.policy);
+        setDue(Array.isArray(value.due) ? value.due : []);
+        setEvents(Array.isArray(value.events) ? value.events : []);
+        setPolicyError(value.warn || "");
+      } catch (err) {
+        setPolicyError(err && err.message ? err.message : String(err));
+      }
+    }, []);
+    const loadSnapPolicy = react_default.useCallback(async () => {
+      try {
+        const value = await jget("/snapshots/policy");
+        setSnapPolicy(value.policy);
+        setSnapEvents(Array.isArray(value.events) ? value.events : []);
+        setSnapError("");
+      } catch (err) {
+        setSnapError(err && err.message ? err.message : String(err));
+      }
+    }, []);
+    react_default.useEffect(() => {
+      loadPolicy();
+      loadSnapPolicy();
+    }, [loadPolicy, loadSnapPolicy]);
+    async function savePolicy(patch) {
+      try {
+        const saved = await jpost("/backup/policy", patch);
+        setPolicy(saved);
+        setPolicyError("");
+        await loadPolicy();
+        onToast && onToast("备份策略已保存");
+      } catch (err) {
+        setPolicyError("存不了：" + (err && err.message ? err.message : String(err)));
+      }
+    }
+    async function runBackupNow() {
+      setBusy(true);
+      try {
+        const result = await jpost("/backup/run", {});
+        const bits = [];
+        if (result.skipped) bits.push("跳过了：" + result.skipped);
+        if (Array.isArray(result.started) && result.started.length) bits.push("导出了 " + result.started.join("、"));
+        if (Array.isArray(result.removed) && result.removed.length) bits.push("删了 " + result.removed.length + " 份旧归档");
+        onToast && onToast(bits.join("；") || "这轮没有到期的东西");
+        await loadPolicy();
+        await load();
+      } catch (err) {
+        onToast && onToast({ bad: true, text: "跑不了：" + (err && err.message ? err.message : String(err)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function saveSnapPolicy(patch) {
+      try {
+        const saved = await jpost("/snapshots/policy", patch);
+        setSnapPolicy(saved);
+        setSnapError("");
+        onToast && onToast("定时快照策略已保存");
+      } catch (err) {
+        setSnapError("存不了：" + (err && err.message ? err.message : String(err)));
+      }
+    }
+    async function runSnapshotsNow() {
+      setBusy(true);
+      try {
+        const result = await jpost("/snapshots/run", {});
+        onToast && onToast(result.skipped ? "跳过了：" + result.skipped : "定时快照完成 " + result.started.length + " 个容器");
+        await loadSnapPolicy();
+      } catch (err) {
+        onToast && onToast({ bad: true, text: "跑不了：" + (err && err.message ? err.message : String(err)) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    function toggleSnapTarget(name) {
+      if (!snapPolicy) return;
+      const current = Array.isArray(snapPolicy.targets) ? snapPolicy.targets : [];
+      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
+      saveSnapPolicy({ targets: next });
+    }
+    function toggleTarget(name) {
+      if (!policy) return;
+      const current = Array.isArray(policy.targets) ? policy.targets : [];
+      const next = current.includes(name) ? current.filter((item) => item !== name) : [...current, name];
+      savePolicy({ targets: next });
+    }
+    const load = react_default.useCallback(async () => {
+      if (!nodeId) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const value = await jget("/lxc/exports?node=" + encodeURIComponent(nodeId) + (dir.trim() ? "&dir=" + encodeURIComponent(dir.trim()) : ""));
+        setItems(Array.isArray(value.files) ? value.files : []);
+        setError(null);
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setLoading(false);
+      }
+    }, [nodeId, dir]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function doExport() {
+      if (!nodeId) return;
+      if (!pick) {
+        onToast && onToast({ bad: true, text: "先选一个容器。" });
+        return;
+      }
+      setBusy(true);
+      try {
+        const result = await jpost("/lxc/export", {
+          node: nodeId,
+          name: pick,
+          dir: dir.trim() || void 0,
+          instanceOnly
+        });
+        const queued = noteJobResult(result);
+        onToast && onToast(queued || "已导出");
+        await load();
+      } catch (e) {
+        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function doImport() {
+      if (!nodeId) return;
+      const file = importFile.trim();
+      const name = importName.trim();
+      if (!file || !name) {
+        onToast && onToast({ bad: true, text: "归档路径与新容器名都要给。" });
+        return;
+      }
+      setBusy(true);
+      try {
+        const result = await jpost("/lxc/import", { node: nodeId, file, name });
+        const queued = noteJobResult(result);
+        onToast && onToast(queued || "已导入");
+        setImportFile("");
+        setImportName("");
+      } catch (e) {
+        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function removeArchive(name) {
+      if (!nodeId) return;
+      setBusy(true);
+      try {
+        const result = await jpost("/lxc/exports/delete", { node: nodeId, name, dir: dir.trim() || void 0 });
+        if (result && result.status === "pending") {
+          onPending && onPending();
+          onToast && onToast("删除已挂起 —— 去页面底部「待确认」点一下。");
+        } else {
+          onToast && onToast("已删除归档");
+          await load();
+        }
+      } catch (e) {
+        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (!nodeId) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, "没有可用的 LXC 节点（要装 root helper）。"));
+    function archiveTable() {
+      const rows = items.map((entry) => h(
+        "tr",
+        { key: entry.name },
+        h("td", { style: { wordBreak: "break-all" } }, entry.name),
+        h("td", { "data-cm-mono": "" }, humanBytes(entry.bytes) || "—"),
+        h("td", { "data-cm-dim": "" }, clockText(entry.at)),
+        h("td", null, h(
+          "div",
+          { "data-cm-line": "" },
+          h("button", {
+            "data-cm-btn": "",
+            disabled: busy,
+            onClick: () => {
+              setImportFile(entry.path);
+              setImportName(String(entry.name).replace(/\.tar.*$/, ""));
+            }
+          }, "导入这个"),
+          h("button", {
+            "data-cm-btn": "",
+            "data-danger": "",
+            disabled: busy,
+            onClick: () => removeArchive(entry.name)
+          }, "删除")
+        ))
+      ));
+      return h(
+        "table",
+        { "data-cm-table": "" },
+        h("thead", null, h(
+          "tr",
+          null,
+          h("th", null, "归档"),
+          h("th", null, "大小"),
+          h("th", null, "时间"),
+          h("th", null, "")
+        )),
+        h("tbody", null, ...rows)
+      );
+    }
+    const snapshotCard = !snapPolicy ? null : h(
+      "div",
+      { "data-cm-card": "" },
+      h(
+        "div",
+        { "data-cm-line": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "定时快照"),
+        h(
+          "div",
+          { "data-cm-grow": "" },
+          h("button", {
+            "data-cm-btn": "",
+            disabled: busy,
+            ...snapPolicy.enabled ? { "data-primary": "" } : {},
+            onClick: () => saveSnapPolicy({ enabled: !snapPolicy.enabled })
+          }, snapPolicy.enabled ? "已开启，点一下关掉" : "关着的，点一下开启")
+        ),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginTop: "4px" } },
+          "ext4 上每个快照都是整份 rootfs 复制，占盘也慢；只清理本策略创建的快照，不动手工快照。"
+        ),
+        h(
+          "div",
+          { "data-cm-facts": "", style: { marginTop: "8px", flexWrap: "wrap" } },
+          h("span", { "data-cm-dim": "" }, "要快照的容器："),
+          containers.length === 0 ? h("span", { "data-cm-dim": "" }, "（没有 LXC 容器）") : containers.map((container) => h("button", {
+            key: container.name,
+            "data-cm-chip": "",
+            ...(snapPolicy.targets || []).includes(container.name) ? { "data-on": "" } : {},
+            onClick: () => toggleSnapTarget(container.name)
+          }, container.name))
+        ),
+        h(
+          "div",
+          { "data-cm-formrow": "", style: { marginTop: "8px" } },
+          h(
+            "label",
+            { "data-cm-dim": "" },
+            "每 ",
+            h("input", {
+              "data-cm-input": "",
+              style: { width: "70px" },
+              type: "number",
+              min: 1,
+              max: 720,
+              value: snapPolicy.everyHours,
+              onChange: (event) => setSnapPolicy({ ...snapPolicy, everyHours: Number(event.target.value) || 1 }),
+              onBlur: () => saveSnapPolicy({ everyHours: snapPolicy.everyHours })
+            }),
+            " 小时一次"
+          ),
+          h(
+            "label",
+            { "data-cm-dim": "" },
+            "留 ",
+            h("input", {
+              "data-cm-input": "",
+              style: { width: "70px" },
+              type: "number",
+              min: 1,
+              max: 64,
+              value: snapPolicy.keepCount,
+              onChange: (event) => setSnapPolicy({ ...snapPolicy, keepCount: Number(event.target.value) || 1 }),
+              onBlur: () => saveSnapPolicy({ keepCount: snapPolicy.keepCount })
+            }),
+            " 份"
+          ),
+          h("button", { "data-cm-btn": "", disabled: busy, onClick: runSnapshotsNow }, busy ? "跑…" : "现在跑一轮")
+        ),
+        snapPolicy.enabled && (snapPolicy.targets || []).length === 0 ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, "开着但一个容器都没选，等于没开。") : null,
+        snapError ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, snapError) : null,
+        snapEvents.length > 0 ? h(
+          "div",
+          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } },
+          "最近：" + snapEvents.slice(-3).map((event) => event.text).join(" / ")
+        ) : null
+      )
+    );
+    const backupCard = !policy ? null : h(
+      "div",
+      { "data-cm-card": "" },
+      h(
+        "div",
+        { "data-cm-line": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0, margin: 0 } }, "自动备份"),
+        h("div", { "data-cm-grow": "" }),
+        h("button", {
+          "data-cm-btn": "",
+          disabled: busy,
+          ...policy.enabled ? { "data-primary": "" } : {},
+          onClick: () => savePolicy({ enabled: !policy.enabled })
+        }, policy.enabled ? "已开启，点一下关掉" : "关着的，点一下开启")
+      ),
+      h(
+        "div",
+        { "data-cm-dim": "", style: { marginTop: "4px" } },
+        "到点自动导出选中的容器，并按「留几份 / 留几天」删旧归档。只做 LXC —— Podman 的备份正解是 compose 文件加卷，不假装打包 rootfs。"
+      ),
+      h(
+        "div",
+        { "data-cm-facts": "", style: { marginTop: "8px", flexWrap: "wrap" } },
+        h("span", { "data-cm-dim": "" }, "要备份的容器："),
+        containers.length === 0 ? h("span", { "data-cm-dim": "" }, "（没有 LXC 容器）") : containers.map((container) => h("button", {
+          key: container.name,
+          "data-cm-chip": "",
+          ...(policy.targets || []).includes(container.name) ? { "data-on": "" } : {},
+          onClick: () => toggleTarget(container.name)
+        }, container.name))
+      ),
+      h(
+        "div",
+        { "data-cm-formrow": "", style: { marginTop: "8px" } },
+        h(
+          "label",
+          { "data-cm-dim": "" },
+          "每 ",
+          h("input", {
+            "data-cm-input": "",
+            style: { width: "70px" },
+            type: "number",
+            min: 1,
+            max: 720,
+            value: policy.everyHours,
+            onChange: (event) => setPolicy({ ...policy, everyHours: Number(event.target.value) || 1 }),
+            onBlur: () => savePolicy({ everyHours: policy.everyHours })
+          }),
+          " 小时一次"
+        ),
+        h(
+          "label",
+          { "data-cm-dim": "" },
+          "留 ",
+          h("input", {
+            "data-cm-input": "",
+            style: { width: "70px" },
+            type: "number",
+            min: 1,
+            max: 64,
+            value: policy.keepCount,
+            onChange: (event) => setPolicy({ ...policy, keepCount: Number(event.target.value) || 1 }),
+            onBlur: () => savePolicy({ keepCount: policy.keepCount })
+          }),
+          " 份"
+        ),
+        h(
+          "label",
+          { "data-cm-dim": "" },
+          "且不超过 ",
+          h("input", {
+            "data-cm-input": "",
+            style: { width: "70px" },
+            type: "number",
+            min: 1,
+            max: 3650,
+            value: policy.keepDays,
+            onChange: (event) => setPolicy({ ...policy, keepDays: Number(event.target.value) || 1 }),
+            onBlur: () => savePolicy({ keepDays: policy.keepDays })
+          }),
+          " 天"
+        ),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: runBackupNow }, busy ? "跑…" : "现在跑一轮")
+      ),
+      policy.enabled && (policy.targets || []).length === 0 ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, "开着但一个容器都没选，等于没开。上面点容器名加进来。") : null,
+      due.length > 0 ? h(
+        "div",
+        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } },
+        "现在到期的：" + due.map((item) => item.name + (item.lastAt ? "（上次 " + clockText(item.lastAt) + "）" : "（还没导过）")).join("、")
+      ) : h("div", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } }, "现在没有到期的。"),
+      policyError ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, policyError) : null,
+      events.length > 0 ? h(
+        "div",
+        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "6px" } },
+        "最近：" + events.slice(-3).map((event) => event.text).join(" / ")
+      ) : null
+    );
+    return h(
+      "div",
+      null,
+      snapshotCard,
+      backupCard,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "导出容器"),
+        h(
+          "div",
+          { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
+          "导出的是整份 rootfs：ext4 + loop 上一个 8G 容器就是 8G 归档，慢也占盘。",
+          "归档落在宿主的备份目录里，容器本身不动。"
+        ),
+        error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          h(
+            "select",
+            {
+              "data-cm-select": "",
+              value: pick,
+              disabled: busy,
+              onChange: (event) => setPick(event.target.value)
+            },
+            h("option", { value: "" }, "选一个容器…"),
+            ...containers.map((container) => h(
+              "option",
+              { key: container.name, value: container.name },
+              container.name + (container.state === "running" ? "（运行中）" : "")
+            ))
+          ),
+          h("input", {
+            "data-cm-input": "",
+            style: { flex: "1", minWidth: "200px" },
+            placeholder: "归档目录（留空 = 默认 /var/lib/dsh-container-manager/exports）",
+            value: dir,
+            onChange: (event) => setDir(event.target.value)
+          }),
+          h(
+            "button",
+            { "data-cm-btn": "", "data-primary": "", disabled: busy || !pick, onClick: doExport },
+            busy ? "处理中…" : "导出"
+          ),
+          h("button", { "data-cm-btn": "", disabled: busy, onClick: () => load() }, "刷新")
+        ),
+        h(
+          "label",
+          { "data-cm-checkline": "" },
+          h("input", {
+            type: "checkbox",
+            checked: instanceOnly,
+            onChange: (event) => setInstanceOnly(event.target.checked)
+          }),
+          "只导实例，不带快照（推荐）"
+        )
+      ),
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "从归档导入"),
+        h(
+          "div",
+          { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
+          "归档必须是 lxc export 产出的 .tar / .tar.gz / .tar.xz；导入后的容器是停止状态，名字不能和现有的重。"
+        ),
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          h("input", {
+            "data-cm-input": "",
+            style: { flex: "2", minWidth: "240px" },
+            placeholder: "归档绝对路径，例如 /var/lib/dsh-container-manager/exports/xxx.tar.gz",
+            value: importFile,
+            onChange: (event) => setImportFile(event.target.value)
+          }),
+          h("input", {
+            "data-cm-input": "",
+            placeholder: "新容器名",
+            value: importName,
+            onChange: (event) => setImportName(event.target.value)
+          }),
+          h(
+            "button",
+            { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: doImport },
+            busy ? "处理中…" : "导入"
+          )
+        )
+      ),
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "归档（" + items.length + "）"),
+        loading ? h("div", { "data-cm-dim": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-dim": "" }, "这个目录里还没有归档。") : archiveTable()
+      )
+    );
+  }
+
+  // src/client/container-config.js
+  function LimitsCard({ container, node, busy }) {
+    const limits = container.limits || {};
+    const [memory, setMemory] = react_default.useState(limits.memory ? formatBytesShort2(limits.memory) : "");
+    const [cpus, setCpus] = react_default.useState(limits.cpus ? String(limits.cpus) : "");
+    const [working, setWorking] = react_default.useState(false);
+    const [error, setError] = react_default.useState(null);
+    const [done, setDone] = react_default.useState(null);
+    async function save() {
+      setWorking(true);
+      setError(null);
+      setDone(null);
+      try {
+        await jpost("/containers/" + encodeURIComponent(node.id) + "/" + encodeURIComponent(container.name) + "/limits", {
+          memory: memory.trim() || 0,
+          cpus: cpus.trim() || 0
+        });
+        setDone("已生效");
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setWorking(false);
+      }
+    }
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "资源限制"),
+      h(
+        "div",
+        { "data-cm-form": "" },
+        field("内存", h("input", { "data-cm-input": "", value: memory, placeholder: "256m / 1g，留空 = 不限", onChange: (e) => setMemory(e.target.value) })),
+        field("CPU", h("input", { "data-cm-input": "", value: cpus, placeholder: "1.5，留空 = 不限", onChange: (e) => setCpus(e.target.value) }))
+      ),
+      h(
+        "div",
+        { "data-cm-actions": "" },
+        h("div", { "data-cm-grow": "" }),
+        h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: save }, working ? "保存中…" : "保存")
+      ),
+      error ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, error) : null,
+      done ? h("div", { "data-cm-dim": "", style: { marginTop: "6px" } }, done) : null,
+      h(
+        "div",
+        { "data-cm-dim": "", style: { marginTop: "6px" } },
+        "走 podman update，保存后会读回来核对是否真的生效 —— rootless podman 4.3.1 常常只写配置、不写 cgroup，那种情况会直接报错而不是假装成功。重启策略 / 端口 / 挂载改不了，要换就「以此配置新建」再删旧的。"
+      )
+    );
+  }
+  function ContainerMore({ container, node }) {
+    const [open, setOpen] = react_default.useState(false);
+    const isLxc = node && node.kind === "lxc";
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h(
+        "div",
+        { style: { display: "flex", gap: "8px", alignItems: "center" } },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "更多"),
+        h("div", { "data-cm-grow": "" }),
+        h("button", { "data-cm-btn": "", onClick: () => setOpen(!open) }, open ? "收起" : "展开原始数据")
+      ),
+      open ? h(ContainerRaw, { container, isLxc }) : null
+    );
+  }
+  function ContainerRaw({ container, isLxc }) {
+    const [raw, setRaw] = react_default.useState(null);
+    const [error, setError] = react_default.useState(null);
+    react_default.useEffect(() => {
+      let alive = true;
+      jget(`/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}`).then((data) => {
+        if (alive) setRaw(data);
+      }).catch((e) => {
+        if (alive) setError(e.message);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [container.nodeId, container.name]);
+    if (error) return h("div", { "data-cm-warn": "" }, error);
+    if (!raw) return h("div", { "data-cm-dim": "" }, "读取中…");
+    return h("pre", { "data-cm-pre": "" }, JSON.stringify(raw, null, 2));
+  }
+  function LogsPane({ container }) {
+    const [text, setText] = react_default.useState("");
+    const [error, setError] = react_default.useState(null);
+    const [tail, setTail] = react_default.useState(100);
+    const [loading, setLoading] = react_default.useState(false);
+    const [follow, setFollow] = react_default.useState(false);
+    const lastSince = react_default.useRef(null);
+    const boxRef = react_default.useRef(null);
+    const load = react_default.useCallback(async (followMode = false) => {
+      setLoading(true);
+      try {
+        const since = followMode && lastSince.current ? "&since=" + encodeURIComponent(lastSince.current) : "";
+        const data = await jget(`/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}/logs?tail=${tail}${since}`);
+        const next = data.text || "";
+        setText((previous) => {
+          if (!followMode || !previous) return next || "（没有输出）";
+          const merged = previous + (previous.endsWith("\n") ? "" : "\n") + next;
+          return merged.split("\n").slice(-5e3).join("\n");
+        });
+        lastSince.current = new Date(Date.now() - 1e3).toISOString();
+        setError(null);
+        if (followMode && boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight;
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setLoading(false);
+      }
+    }, [container.nodeId, container.name, tail]);
+    react_default.useEffect(() => {
+      lastSince.current = null;
+      load(false);
+    }, [load]);
+    react_default.useEffect(() => {
+      if (!follow) return void 0;
+      const timer = setInterval(() => {
+        if (!document.hidden) load(true);
+      }, 2e3);
+      return () => clearInterval(timer);
+    }, [follow, load]);
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h(
+          "div",
+          { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
+          h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, `${container.name} 的日志`),
+          h("div", { "data-cm-grow": "" }),
+          h("select", {
+            "data-cm-select": "",
+            value: String(tail),
+            onChange: (event) => setTail(Number(event.target.value) || 100)
+          }, ...[100, 300, 1e3, 2e3].map((value) => h("option", { key: value, value: String(value) }, `最近 ${value} 行`))),
+          h("button", { "data-cm-btn": "", ...follow ? { "data-primary": "" } : {}, onClick: () => setFollow((value) => !value) }, follow ? "暂停跟随" : "跟随"),
+          h("button", { "data-cm-btn": "", onClick: () => downloadText2(container.name + "-log.txt", text) }, "下载"),
+          h("button", { "data-cm-btn": "", disabled: loading, onClick: () => load(false) }, loading ? "读取中…" : "刷新")
+        ),
+        error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
+        h("pre", { ref: boxRef, "data-cm-pre": "", style: { marginTop: "8px", maxHeight: "60vh", overflow: "auto" } }, text)
+      ),
+      h("div", { "data-cm-dim": "" }, follow ? "每 2 秒拉取增量日志；切到后台时暂停。" : "当前是快照模式；点「跟随」查看增量日志。")
+    );
+  }
+  function PodmanConfigPane({ container }) {
+    const base = "/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name);
+    const [detail, setDetail] = react_default.useState(null);
+    const [loading, setLoading] = react_default.useState(true);
+    const [loadError, setLoadError] = react_default.useState(null);
+    const [tick, setTick] = react_default.useState(0);
+    const [hot, setHot] = react_default.useState({
+      cpus: "",
+      cpuShares: "",
+      cpusetCpus: "",
+      memory: "",
+      memoryReservation: "",
+      memorySwap: "",
+      blkioWeight: ""
+    });
+    const [hotBusy, setHotBusy] = react_default.useState(false);
+    const [hotToast, setHotToast] = react_default.useState(null);
+    const [draft, setDraft] = react_default.useState(null);
+    const [baseline, setBaseline] = react_default.useState(null);
+    const [revealedEnv, setRevealedEnv] = react_default.useState({});
+    const [coldBusy, setColdBusy] = react_default.useState(false);
+    const [coldToast, setColdToast] = react_default.useState(null);
+    const [error, setError] = react_default.useState(null);
+    react_default.useEffect(() => {
+      let alive = true;
+      setLoading(true);
+      setLoadError(null);
+      jget(base).then((data) => {
+        if (!alive) return;
+        setDetail(data);
+        const lim = data.limits || {};
+        setHot({
+          cpus: lim.cpus !== null && lim.cpus !== void 0 ? String(lim.cpus) : "",
+          cpuShares: lim.cpuShares ? String(lim.cpuShares) : "",
+          cpusetCpus: lim.cpusetCpus || "",
+          memory: lim.memory ? formatBytesShort2(lim.memory) || String(lim.memory) : "",
+          memoryReservation: lim.memoryReservation ? formatBytesShort2(lim.memoryReservation) || String(lim.memoryReservation) : "",
+          memorySwap: lim.memorySwap && lim.memorySwap > 0 ? formatBytesShort2(lim.memorySwap) || String(lim.memorySwap) : "",
+          blkioWeight: lim.blkioWeight ? String(lim.blkioWeight) : ""
+        });
+        const imm = data.immutable || {};
+        const policy = data.restartPolicy && data.restartPolicy.Name || "no";
+        const initialDraft = {
+          ports: (data.ports || []).map((p) => ({
+            hostIp: p.hostIp || "",
+            hostPort: p.hostPort === null || p.hostPort === void 0 ? "" : String(p.hostPort),
+            containerPort: String(p.containerPort || ""),
+            protocol: p.protocol || "tcp"
+          })),
+          volumes: (data.mounts || []).map((m) => ({
+            source: m.source || "",
+            destination: m.destination || "",
+            ro: m.rw === false
+          })),
+          env: Object.keys(data.env || {}).sort().map((key) => ({ key, value: String((data.env || {})[key] ?? "") })),
+          restart: policy,
+          command: (data.command || []).join(" "),
+          entrypoint: Array.isArray(data.entrypoint) ? data.entrypoint.join(" ") : data.entrypoint ? String(data.entrypoint) : "",
+          network: data.networkMode || "",
+          hostname: imm.hostname || "",
+          user: imm.user || "",
+          workdir: imm.workdir || "",
+          privileged: Boolean(imm.privileged),
+          autoRemove: Boolean(imm.autoRemove),
+          pidsLimit: lim.pidsLimit ? String(lim.pidsLimit) : "",
+          capAdd: (imm.capAdd || []).join(" "),
+          capDrop: (imm.capDrop || []).join(" "),
+          securityOpt: (imm.securityOpt || []).join(" ")
+        };
+        setDraft(initialDraft);
+        setBaseline(initialDraft);
+        setLoading(false);
+      }).catch((err) => {
+        if (!alive) return;
+        setLoadError(err.message || String(err));
+        setLoading(false);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [base, tick]);
+    function setHotField(name, value) {
+      setHot((prev) => ({ ...prev, [name]: value }));
+    }
+    function setField(name, value) {
+      setDraft((prev) => prev ? { ...prev, [name]: value } : prev);
+    }
+    async function saveHot() {
+      if (!draft) return;
+      setHotBusy(true);
+      setHotToast(null);
+      setError(null);
+      try {
+        const payload = {};
+        if (hot.cpus.trim() !== "") payload.cpus = Number(hot.cpus);
+        if (hot.cpuShares.trim() !== "") payload.cpuShares = Number(hot.cpuShares);
+        if (hot.cpusetCpus.trim() !== "") payload.cpusetCpus = hot.cpusetCpus.trim();
+        if (hot.memory.trim() !== "") payload.memory = hot.memory.trim();
+        if (hot.memoryReservation.trim() !== "") payload.memoryReservation = hot.memoryReservation.trim();
+        if (hot.memorySwap.trim() !== "") payload.memorySwap = hot.memorySwap.trim();
+        if (hot.blkioWeight.trim() !== "") payload.blkioWeight = Number(hot.blkioWeight);
+        if (Object.keys(payload).length === 0) throw new Error("没有填任何限制项。");
+        await jpost(base + "/limits", payload);
+        setHotToast("已写入 cgroup，立即生效，不用重启容器");
+        setTick((n) => n + 1);
+      } catch (err) {
+        setError(err.message || String(err));
+      } finally {
+        setHotBusy(false);
+      }
+    }
+    async function saveCold() {
+      if (!draft) return;
+      if (diffDraft(baseline, draft).length === 0) {
+        setError("没有改任何参数，不需要重建。");
+        return;
+      }
+      setColdBusy(true);
+      setColdToast(null);
+      setError(null);
+      try {
+        const env = {};
+        for (const row of draft.env) {
+          const key = String(row.key || "").trim();
+          if (!key) continue;
+          env[key] = String(row.value === void 0 || row.value === null ? "" : row.value);
+        }
+        const ports = [];
+        for (const one of draft.ports) {
+          if (String(one.containerPort).trim() === "") continue;
+          ports.push({
+            hostIp: String(one.hostIp || "").trim(),
+            hostPort: String(one.hostPort).trim() === "" ? null : Number(one.hostPort),
+            containerPort: Number(one.containerPort),
+            protocol: one.protocol === "udp" ? "udp" : "tcp"
+          });
+        }
+        const volumes = [];
+        for (const one of draft.volumes) {
+          if (!String(one.source).trim() || !String(one.destination).trim()) continue;
+          volumes.push({ source: String(one.source).trim(), destination: String(one.destination).trim(), ro: Boolean(one.ro) });
+        }
+        const splitList = (text) => String(text || "").trim() === "" ? [] : String(text).trim().split(/\s+/);
+        const payload = {
+          ports,
+          volumes,
+          env,
+          restart: draft.restart || "no",
+          command: splitList(draft.command),
+          entrypoint: splitList(draft.entrypoint),
+          network: String(draft.network || "").trim(),
+          hostname: String(draft.hostname || "").trim(),
+          user: String(draft.user || "").trim(),
+          workdir: String(draft.workdir || "").trim(),
+          privileged: Boolean(draft.privileged),
+          autoRemove: Boolean(draft.autoRemove),
+          pidsLimit: String(draft.pidsLimit || "").trim() === "" ? null : Number(draft.pidsLimit),
+          capAdd: splitList(draft.capAdd),
+          capDrop: splitList(draft.capDrop),
+          securityOpt: splitList(draft.securityOpt)
+        };
+        const result = await jpost(base + "/recreate", payload);
+        if (result && result.status === "pending") {
+          setColdToast("已挂起 —— 去底部「待确认」点一下才会真正重建");
+        } else {
+          setColdToast("已按新参数重建，容器 ID 变了");
+        }
+        setTick((n) => n + 1);
+      } catch (err) {
+        setError(err.message || String(err));
+      } finally {
+        setColdBusy(false);
+      }
+    }
+    if (loading) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读取容器配置…"));
+    if (loadError) {
+      return h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "读不到配置"),
+        h("div", { "data-cm-warn": "" }, loadError),
+        h("button", { "data-cm-btn": "", onClick: () => setTick((n) => n + 1) }, "重试")
+      );
+    }
+    if (!draft) return null;
+    const limitsLive = detail && detail.limits ? detail.limits : {};
+    const changes = diffDraft(baseline, draft);
+    const restartOptions = [
+      ["no", "no —— 不自动重启"],
+      ["on-failure", "on-failure —— 非零退出才重启"],
+      ["always", "always —— 总是重启"],
+      ["unless-stopped", "unless-stopped —— 除非手动停掉"]
+    ];
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h(
+          "div",
+          { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+          "运行时限制",
+          h("span", { "data-cm-dim": "", style: { marginLeft: "8px", fontWeight: "400" } }, "podman update · 立即生效")
+        ),
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          field("CPU 核数", h("input", { "data-cm-input": "", value: hot.cpus, placeholder: "例如 1.5，留空不改", onChange: (event) => setHotField("cpus", event.target.value) })),
+          field("CPU 权重", h("input", { "data-cm-input": "", value: hot.cpuShares, placeholder: "10–1000", onChange: (event) => setHotField("cpuShares", event.target.value) })),
+          field("绑核", h("input", { "data-cm-input": "", value: hot.cpusetCpus, placeholder: "例如 0-1 或 0,2", onChange: (event) => setHotField("cpusetCpus", event.target.value) }))
+        ),
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          field("内存上限", h("input", { "data-cm-input": "", value: hot.memory, placeholder: "例如 512m / 1g", onChange: (event) => setHotField("memory", event.target.value) })),
+          field("内存软限", h("input", { "data-cm-input": "", value: hot.memoryReservation, placeholder: "超过先回收", onChange: (event) => setHotField("memoryReservation", event.target.value) })),
+          field("内存 + swap", h("input", { "data-cm-input": "", value: hot.memorySwap, placeholder: "总上限，-1 = 不限", onChange: (event) => setHotField("memorySwap", event.target.value) }))
+        ),
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          field("块设备权重", h("input", { "data-cm-input": "", value: hot.blkioWeight, placeholder: "10–1000", onChange: (event) => setHotField("blkioWeight", event.target.value) })),
+          h("div", { "data-cm-grow": "" }),
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: hotBusy, onClick: saveHot }, hotBusy ? "写入中…" : "应用限制")
+        ),
+        hotToast ? h("div", { "data-cm-hintbox": "" }, hotToast) : null,
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginTop: "var(--cm-s3)" } },
+          "写进去就生效，容器不用重启。注意 podman inspect 里的 HostConfig 不会跟着变，",
+          h("span", null, "那是 podman 4.3.1 的老毛病——要看真实上限得读容器内的 cgroup，别拿 inspect 当没生效的证据。")
+        ),
+        h("div", { "data-cm-line": "" }),
+        h(
+          "div",
+          { "data-cm-kv": "" },
+          h("span", { "data-cm-dim": "" }, "建容器时的限制"),
+          h(
+            "span",
+            { "data-cm-mono": "" },
+            "mem=" + (limitsLive.memory ? formatBytesShort2(limitsLive.memory) : "不限") + " · pids=" + (limitsLive.pidsLimit ? limitsLive.pidsLimit : "不限")
+          )
+        )
+      ),
+      h(
+        "div",
+        { "data-cm-card": "", style: { marginTop: "var(--cm-s4)" } },
+        h(
+          "div",
+          { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+          "容器参数",
+          h("span", { "data-cm-dim": "", style: { marginLeft: "8px", fontWeight: "400" } }, "podman run · 需重建生效")
+        ),
+        h(
+          "div",
+          { "data-cm-warn": "", style: { marginBottom: "var(--cm-s3)" } },
+          "这些参数在 podman run 那一刻就定死了，改只能重建容器：会换一个新的容器 ID，",
+          "容器里没挂在卷上的数据会丢。面板的做法是「先建新的、起来之后换名字、再删旧的」，",
+          "任一步失败都会把旧容器放回去，不会先删后建。"
+        ),
+        h("div", { "data-cm-sec": "" }, "端口映射"),
+        ...draft.ports.map((one, index) => h(
+          "div",
+          { key: "port" + index, "data-cm-formrow": "" },
+          field("宿主端口", h("input", { "data-cm-input": "", value: one.hostPort, placeholder: "留空 = 随机", onChange: (event) => {
+            const next = draft.ports.slice();
+            next[index] = { ...next[index], hostPort: event.target.value };
+            setField("ports", next);
+          } })),
+          field("容器端口", h("input", { "data-cm-input": "", value: one.containerPort, onChange: (event) => {
+            const next = draft.ports.slice();
+            next[index] = { ...next[index], containerPort: event.target.value };
+            setField("ports", next);
+          } })),
+          field("协议", h("select", { "data-cm-input": "", value: one.protocol, onChange: (event) => {
+            const next = draft.ports.slice();
+            next[index] = { ...next[index], protocol: event.target.value };
+            setField("ports", next);
+          } }, h("option", { value: "tcp" }, "tcp"), h("option", { value: "udp" }, "udp"))),
+          h("button", { "data-cm-btn": "", onClick: () => setField("ports", draft.ports.filter((_, i) => i !== index)) }, "删除")
+        )),
+        h("button", { "data-cm-btn": "", onClick: () => setField("ports", draft.ports.concat([{ hostIp: "", hostPort: "", containerPort: "", protocol: "tcp" }])) }, "＋ 加一条端口"),
+        h("div", { "data-cm-sec": "" }, "挂载"),
+        ...draft.volumes.map((one, index) => h(
+          "div",
+          { key: "vol" + index, "data-cm-formrow": "" },
+          field("宿主路径", h("input", { "data-cm-input": "", value: one.source, onChange: (event) => {
+            const next = draft.volumes.slice();
+            next[index] = { ...next[index], source: event.target.value };
+            setField("volumes", next);
+          } })),
+          field("容器路径", h("input", { "data-cm-input": "", value: one.destination, onChange: (event) => {
+            const next = draft.volumes.slice();
+            next[index] = { ...next[index], destination: event.target.value };
+            setField("volumes", next);
+          } })),
+          h(
+            "label",
+            { "data-cm-check": "" },
+            h("input", { type: "checkbox", checked: Boolean(one.ro), onChange: (event) => {
+              const next = draft.volumes.slice();
+              next[index] = { ...next[index], ro: event.target.checked };
+              setField("volumes", next);
+            } }),
+            "只读"
+          ),
+          h("button", { "data-cm-btn": "", onClick: () => setField("volumes", draft.volumes.filter((_, i) => i !== index)) }, "删除")
+        )),
+        h("button", { "data-cm-btn": "", onClick: () => setField("volumes", draft.volumes.concat([{ source: "", destination: "", ro: false }])) }, "＋ 加一条挂载"),
+        // 只给「全部隐藏」这一个方向：一键把已经点开的又盖回去是安全的，
+        // 反过来的「全部显示」不给 —— 一次点击把整屏密钥摊在投影上，代价太大。
+        h(
+          "div",
+          { "data-cm-sec": "", style: { display: "flex", alignItems: "center", gap: "var(--cm-s3)" } },
+          "环境变量",
+          Object.keys(revealedEnv).some((k) => revealedEnv[k]) ? h("button", { "data-cm-btn": "", onClick: () => setRevealedEnv({}) }, "全部隐藏") : null
+        ),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginBottom: "var(--cm-s2)" } },
+          "键名里带 SECRET / KEY / PASS / TOKEN / PWD / AUTH / CREDENTIAL 的默认打码；",
+          "TOKEN_EXPIRY / AUTH_MODE 这类明显不是口令的键不打码。要看哪条单独点「显示」。"
+        ),
+        ...draft.env.map((one, index) => {
+          const secret = isSecretKey(one.key);
+          const plain = !secret || Boolean(revealedEnv[index]);
+          return h(
+            "div",
+            { key: "env" + index, "data-cm-formrow": "" },
+            field("键", h("input", { "data-cm-input": "", value: one.key, onChange: (event) => {
+              const next = draft.env.slice();
+              next[index] = { ...next[index], key: event.target.value };
+              setField("env", next);
+            } })),
+            field("值", h("input", {
+              "data-cm-input": "",
+              type: plain ? "text" : "password",
+              value: one.value,
+              onChange: (event) => {
+                const next = draft.env.slice();
+                next[index] = { ...next[index], value: event.target.value };
+                setField("env", next);
+              }
+            })),
+            secret ? h(
+              "button",
+              { "data-cm-btn": "", onClick: () => setRevealedEnv((prev) => ({ ...prev, [index]: !prev[index] })) },
+              revealedEnv[index] ? "隐藏" : "显示"
+            ) : null,
+            h("button", { "data-cm-btn": "", title: "复制这个值", onClick: () => copyText(one.value) }, "复制"),
+            h("button", { "data-cm-btn": "", onClick: () => {
+              setRevealedEnv({});
+              setField("env", draft.env.filter((_, i) => i !== index));
+            } }, "删除")
+          );
+        }),
+        h("button", { "data-cm-btn": "", onClick: () => setField("env", draft.env.concat([{ key: "", value: "" }])) }, "＋ 加一条环境变量"),
+        h("div", { "data-cm-sec": "" }, "启动与身份"),
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          field("重启策略", h(
+            "select",
+            { "data-cm-input": "", value: draft.restart, onChange: (event) => setField("restart", event.target.value) },
+            ...restartOptions.map((pair) => h("option", { key: pair[0], value: pair[0] }, pair[1]))
+          )),
+          field("网络模式", h("input", { "data-cm-input": "", value: draft.network, placeholder: "例如 host / bridge / 网络名", onChange: (event) => setField("network", event.target.value) })),
+          field("主机名", h("input", { "data-cm-input": "", value: draft.hostname, onChange: (event) => setField("hostname", event.target.value) }))
+        ),
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          field("运行用户", h("input", { "data-cm-input": "", value: draft.user, placeholder: "例如 1000:1000", onChange: (event) => setField("user", event.target.value) })),
+          field("工作目录", h("input", { "data-cm-input": "", value: draft.workdir, placeholder: "例如 /app", onChange: (event) => setField("workdir", event.target.value) })),
+          field("PID 上限", h("input", { "data-cm-input": "", value: draft.pidsLimit, placeholder: "只能建时设", onChange: (event) => setField("pidsLimit", event.target.value) }))
+        ),
+        field("启动命令（空格分隔，留空 = 用镜像的）", h("input", { "data-cm-input": "", value: draft.command, onChange: (event) => setField("command", event.target.value) })),
+        field("entrypoint（空格分隔，留空 = 用镜像的）", h("input", { "data-cm-input": "", value: draft.entrypoint, onChange: (event) => setField("entrypoint", event.target.value) })),
+        h("div", { "data-cm-sec": "" }, "权限"),
+        h(
+          "div",
+          { "data-cm-formrow": "" },
+          field("新增 capabilities（空格分隔）", h("input", { "data-cm-input": "", value: draft.capAdd, placeholder: "例如 NET_ADMIN", onChange: (event) => setField("capAdd", event.target.value) })),
+          field("丢弃 capabilities（空格分隔）", h("input", { "data-cm-input": "", value: draft.capDrop, placeholder: "例如 SYS_ADMIN", onChange: (event) => setField("capDrop", event.target.value) }))
+        ),
+        field("安全选项（空格分隔）", h("input", { "data-cm-input": "", value: draft.securityOpt, placeholder: "例如 no-new-privileges", onChange: (event) => setField("securityOpt", event.target.value) })),
+        h(
+          "label",
+          { "data-cm-check": "" },
+          h("input", { type: "checkbox", checked: Boolean(draft.privileged), onChange: (event) => setField("privileged", event.target.checked) }),
+          "特权模式（--privileged，容器内等于宿主 root）"
+        ),
+        h(
+          "label",
+          { "data-cm-check": "" },
+          h("input", { type: "checkbox", checked: Boolean(draft.autoRemove), onChange: (event) => setField("autoRemove", event.target.checked) }),
+          "退出后自动删除容器（--rm）"
+        ),
+        // 差量表：重建是不可逆的（换新 ID），点之前必须看清改了哪几项。
+        changes.length > 0 ? h(
+          "div",
+          { "data-cm-diff": "" },
+          h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "即将变更 " + changes.length + " 项"),
+          ...changes.map((item) => h(
+            "div",
+            { key: item.key, "data-cm-portrow": "" },
+            h("span", { "data-cm-portpill": "", "data-muted": "" }, item.label),
+            h("span", { "data-cm-portarrow": "" }, "原 " + item.before),
+            h("span", { "data-cm-portarrow": "" }, "→"),
+            h("span", { "data-cm-portpill": "" }, item.after)
+          ))
+        ) : h(
+          "div",
+          { "data-cm-dim": "", style: { marginTop: "var(--cm-s3)" } },
+          "当前没有改动。动哪一项，下面的按钮才会亮。"
+        ),
+        h(
+          "div",
+          { "data-cm-actions": "" },
+          h("button", {
+            "data-cm-btn": "",
+            "data-primary": "",
+            disabled: coldBusy || changes.length === 0,
+            onClick: saveCold
+          }, coldBusy ? "提交中…" : changes.length === 0 ? "无参数变更" : "审查变更并重建（" + changes.length + " 项）")
+        ),
+        coldToast ? h("div", { "data-cm-hintbox": "" }, coldToast) : null,
+        error ? h("div", { "data-cm-warn": "" }, error) : null
+      ),
+      h(
+        "div",
+        { "data-cm-card": "", style: { marginTop: "var(--cm-s4)" } },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "只读信息"),
+        h(
+          "div",
+          { "data-cm-kv": "" },
+          h("span", { "data-cm-dim": "" }, "镜像"),
+          h("span", { "data-cm-mono": "" }, detail && detail.image ? detail.image : "—"),
+          h("span", { "data-cm-dim": "" }, "容器 ID"),
+          h("span", { "data-cm-mono": "" }, detail && detail.shortId ? detail.shortId : "—"),
+          h("span", { "data-cm-dim": "" }, "状态"),
+          h("span", { "data-cm-mono": "" }, detail && detail.state ? detail.state : "—"),
+          h("span", { "data-cm-dim": "" }, "PID"),
+          h("span", { "data-cm-mono": "" }, detail && detail.pid ? String(detail.pid) : "—")
+        )
+      )
+    );
+  }
+  function ContainerDiagnosePane({ nodeId, name, running }) {
+    const [state, setState] = react_default.useState(null);
+    const [error, setError] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const [host, setHost] = react_default.useState("1.1.1.1");
+    const [port, setPort] = react_default.useState("443");
+    const run = react_default.useCallback(async () => {
+      setBusy(true);
+      setError("");
+      try {
+        const query = "/diagnose?node=" + encodeURIComponent(nodeId) + "&ref=" + encodeURIComponent(name) + "&host=" + encodeURIComponent(host) + "&port=" + encodeURIComponent(port);
+        setState(await jget(query));
+      } catch (err) {
+        setState(null);
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    }, [nodeId, name, host, port]);
+    react_default.useEffect(() => {
+      if (running) run();
+    }, [running, nodeId, name]);
+    if (!running) {
+      return h(
+        "div",
+        { "data-cm-card": "" },
+        h(
+          "div",
+          { "data-cm-hintbox": "" },
+          "容器没在运行。诊断要进容器里跑 ip / getent / nc，起它一下再来。"
+        )
+      );
+    }
+    const notes = state && Array.isArray(state.notes) ? state.notes : [];
+    const sections = state && Array.isArray(state.sections) ? state.sections : [];
+    return h(
+      "div",
+      { "data-cm-diag": "" },
+      h(
+        "div",
+        { "data-cm-fhead": "" },
+        h("span", { "data-cm-dim": "" }, "目标"),
+        h("input", {
+          "data-cm-input": "",
+          "data-cm-diaghost": "",
+          value: host,
+          onChange: (event) => setHost(event.target.value),
+          placeholder: "1.1.1.1"
+        }),
+        h("input", {
+          "data-cm-input": "",
+          "data-cm-diagport": "",
+          value: port,
+          onChange: (event) => setPort(event.target.value),
+          placeholder: "443"
+        }),
+        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: run }, busy ? "跑…" : "跑一遍")
+      ),
+      error ? h("div", { "data-cm-warn": "" }, error) : null,
+      notes.length ? h(
+        "div",
+        { "data-cm-dnotes": "" },
+        notes.map((note, index) => h("div", {
+          key: "note-" + index,
+          "data-cm-dnote": "",
+          "data-level": note.level
+        }, note.text))
+      ) : null,
+      sections.length ? h(
+        "div",
+        { "data-cm-dsecs": "" },
+        sections.map((section) => h(
+          "details",
+          {
+            key: section.id,
+            "data-cm-dsec": "",
+            open: section.id === "routes" || void 0
+          },
+          h("summary", {}, section.label),
+          h("pre", { "data-cm-dout": "" }, section.text || "（没有输出）")
+        ))
+      ) : busy ? h("div", { "data-cm-dim": "" }, "进容器跑诊断…") : h("div", { "data-cm-dim": "" }, "还没有结果。")
+    );
+  }
+  function ContainerFilesPane({ nodeId, name, nodeKind, running, onToast }) {
+    const lxc = nodeKind === "lxc";
+    const [path, setPath] = react_default.useState("/");
+    const [dir, setDir] = react_default.useState(null);
+    const [error, setError] = react_default.useState("");
+    const [busy, setBusy] = react_default.useState(false);
+    const [open, setOpen] = react_default.useState(null);
+    const [draft, setDraft] = react_default.useState("");
+    const [saving, setSaving] = react_default.useState(false);
+    const [newDir, setNewDir] = react_default.useState("");
+    const [removing, setRemoving] = react_default.useState("");
+    const [uploading, setUploading] = react_default.useState(false);
+    const query = "?node=" + encodeURIComponent(nodeId) + "&ref=" + encodeURIComponent(name);
+    const load = react_default.useCallback(async (target) => {
+      setBusy(true);
+      setError("");
+      try {
+        setDir(await jget("/files" + query + "&path=" + encodeURIComponent(target)));
+      } catch (err) {
+        setDir(null);
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    }, [query]);
+    react_default.useEffect(() => {
+      load("/");
+    }, [load]);
+    function goTo(target) {
+      setOpen(null);
+      setDraft("");
+      setPath(target);
+      load(target);
+    }
+    function join(dirPath, name2) {
+      return (dirPath === "/" ? "" : dirPath) + "/" + name2;
+    }
+    async function openEntry(entry) {
+      const target = join(path, entry.name);
+      if (entry.type === "dir") {
+        goTo(target);
+        return;
+      }
+      if (entry.size > FILE_VIEW_LIMIT) {
+        setError("这个文件 " + sizeText(entry.size) + "，超过 8MB，不在面板里打开。用「终端」看它。");
+        return;
+      }
+      setBusy(true);
+      setError("");
+      try {
+        const read = await jget("/files/read" + query + "&path=" + encodeURIComponent(target));
+        setOpen({ ...read, original: read.text == null ? "" : read.text });
+        setDraft(read.text == null ? "" : read.text);
+      } catch (err) {
+        setError(err && err.message ? err.message : String(err));
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function save() {
+      if (!open || open.binary) return;
+      setSaving(true);
+      setError("");
+      try {
+        await jpost("/files/write", { node: nodeId, ref: name, path: open.path, text: draft });
+        setOpen({ ...open, original: draft, size: draft.length });
+        if (onToast) onToast("已写入 " + open.path);
+        load(path);
+      } catch (err) {
+        setError("写不进去：" + (err && err.message ? err.message : String(err)));
+      } finally {
+        setSaving(false);
+      }
+    }
+    async function makeDir() {
+      const dirName = newDir.trim();
+      if (!dirName) return;
+      setError("");
+      try {
+        await jpost("/files/mkdir", { node: nodeId, ref: name, path: join(path, dirName) });
+        setNewDir("");
+        if (onToast) onToast("建好了 " + join(path, dirName));
+        load(path);
+      } catch (err) {
+        setError("建不了：" + (err && err.message ? err.message : String(err)));
+      }
+    }
+    async function removeEntry(entryName) {
+      setError("");
+      try {
+        await jpost("/files/remove", { node: nodeId, ref: name, path: join(path, entryName) });
+        setRemoving("");
+        if (onToast) onToast("删掉了 " + join(path, entryName));
+        load(path);
+      } catch (err) {
+        setError("删不掉：" + (err && err.message ? err.message : String(err)));
+      }
+    }
+    function onUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = "";
+      if (!file) return;
+      if (file.size > FILE_VIEW_LIMIT) {
+        setError("这个文件 " + sizeText(file.size) + "，超过 8MB，传不上去。用「终端」里的工具传大文件。");
+        return;
+      }
+      setUploading(true);
+      setError("");
+      const reader = new FileReader();
+      reader.onerror = () => {
+        setUploading(false);
+        setError("读本地文件失败。");
+      };
+      reader.onload = async () => {
+        try {
+          const text = String(reader.result || "");
+          const base64 = text.slice(text.indexOf(",") + 1);
+          await jpost("/files/write", { node: nodeId, ref: name, path: join(path, file.name), base64 });
+          if (onToast) onToast("传上去了 " + file.name);
+          load(path);
+        } catch (err) {
+          setError("传不上去：" + (err && err.message ? err.message : String(err)));
+        } finally {
+          setUploading(false);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    function crumbs() {
+      const parts = String(path).split("/").filter(Boolean);
+      const nodes = [h("button", {
+        key: "root",
+        "data-cm-crumb": "",
+        onClick: () => goTo("/")
+      }, "/")];
+      let built = "";
+      for (const part of parts) {
+        built += "/" + part;
+        nodes.push(h("span", { key: "sep-" + built, "data-cm-crumbsep": "" }, "›"));
+        nodes.push(h("button", {
+          key: built,
+          "data-cm-crumb": "",
+          onClick: () => goTo(built)
+        }, part));
+      }
+      return nodes;
+    }
+    const dirty = Boolean(open) && !open.binary && draft !== open.original;
+    const entries = dir && Array.isArray(dir.entries) ? dir.entries : [];
+    const head = h(
+      "div",
+      { "data-cm-fhead": "" },
+      h("div", { "data-cm-crumbs": "" }, crumbs()),
+      h(
+        "div",
+        { "data-cm-facts": "" },
+        h("button", {
+          "data-cm-btn": "",
+          "data-cm-compact": "",
+          disabled: busy,
+          onClick: () => load(path)
+        }, busy ? "读…" : "刷新"),
+        // 上传用 <label> 包一个隐藏 input：浏览器自己会打开文件选择框，
+        // 不需要 useRef + .click()（那样还得担心 ref 被当成字符串传下去）。
+        h(
+          "label",
+          {
+            "data-cm-btn": "",
+            "data-cm-compact": "",
+            "data-upload": uploading ? "busy" : "idle",
+            title: "上传文件到当前目录",
+            style: { cursor: uploading ? "progress" : "pointer" }
+          },
+          uploading ? "传…" : "上传",
+          h("input", { type: "file", style: { display: "none" }, onChange: onUpload })
+        ),
+        h("input", {
+          "data-cm-input": "",
+          "data-cm-fnew": "",
+          placeholder: "新目录名",
+          value: newDir,
+          onChange: (event) => setNewDir(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key === "Enter") makeDir();
+          }
+        }),
+        h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: makeDir, disabled: !newDir.trim() }, "建目录")
+      )
+    );
+    let paneBody = null;
+    if (!lxc && !running) {
+      paneBody = h(
+        "div",
+        { "data-cm-hintbox": "" },
+        "容器没在运行。Podman 列目录要进容器里跑命令，所以现在列不出来；已经知道路径的单个文件仍可读写。"
+      );
+    } else if (error && !dir) {
+      paneBody = h("div", { "data-cm-warn": "" }, error);
+    } else if (busy && !dir) {
+      paneBody = h("div", { "data-cm-dim": "" }, "读目录…");
+    } else {
+      const rows = entries.map((entry) => {
+        const active = Boolean(open) && open.path === join(path, entry.name);
+        const confirmHere = removing === entry.name;
+        return h(
+          "div",
+          {
+            key: entry.name,
+            "data-cm-frow": "",
+            ...active ? { "data-on": "" } : {}
+          },
+          h(
+            "button",
+            {
+              "data-cm-fopen": "",
+              "data-kind": entry.type,
+              title: entry.type === "dir" ? "进这个目录" : "打开这个文件",
+              onClick: () => openEntry(entry)
+            },
+            h("span", { "data-cm-ficon": "", "data-kind": entry.type }, entry.type === "dir" ? "▸" : entry.type === "symlink" ? "↗" : "·"),
+            h("span", { "data-cm-fname": "" }, entry.name)
+          ),
+          h("span", { "data-cm-fsize": "" }, entry.type === "dir" ? "目录" : sizeText(entry.size)),
+          confirmHere ? h(
+            "span",
+            { "data-cm-facts": "" },
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", "data-danger": "", onClick: () => removeEntry(entry.name) }, "真删"),
+            h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => setRemoving("") }, "算了")
+          ) : h("button", {
+            "data-cm-btn": "",
+            "data-cm-compact": "",
+            title: "删掉 " + entry.name,
+            onClick: () => setRemoving(entry.name)
+          }, "删")
+        );
+      });
+      paneBody = h(
+        "div",
+        { "data-cm-flist": "" },
+        path === "/" ? null : h(
+          "div",
+          { "data-cm-frow": "", key: ".." },
+          h(
+            "button",
+            { "data-cm-fopen": "", "data-kind": "dir", onClick: () => goTo(fileParentOf(path)) },
+            h("span", { "data-cm-ficon": "", "data-kind": "dir" }, "←"),
+            h("span", { "data-cm-fname": "" }, "..")
+          )
+        ),
+        rows.length ? rows : h("div", { "data-cm-dim": "" }, "这个目录是空的。"),
+        dir && dir.truncated ? h("div", { "data-cm-dim": "" }, "项太多，只列了前 2000 个。") : null
+      );
+    }
+    const editorBody = open ? h(
+      "div",
+      { "data-cm-feditor": "" },
+      h(
+        "div",
+        { "data-cm-feh": "" },
+        h("div", { "data-cm-fename": "", title: open.path }, open.path),
+        h(
+          "div",
+          { "data-cm-facts": "" },
+          h("span", { "data-cm-dim": "" }, sizeText(open.size) + (open.binary ? " · 二进制" : " ·utf8")),
+          open.binary ? h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => downloadBytes(open.name, open.base64) }, "下载") : h("button", {
+            "data-cm-btn": "",
+            "data-cm-compact": "",
+            onClick: () => downloadText2(open.name, draft)
+          }, "下载"),
+          h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => {
+            setOpen(null);
+            setDraft("");
+          } }, "关闭")
+        )
+      ),
+      open.binary ? h("div", { "data-cm-hintbox": "" }, "这是二进制文件，面板里只给下载，不在文本框里改。") : h("textarea", {
+        "data-cm-ftext": "",
+        spellCheck: false,
+        value: draft,
+        onChange: (event) => setDraft(event.target.value)
+      }),
+      h(
+        "div",
+        { "data-cm-facts": "" },
+        !open.binary && dirty ? h("button", { "data-cm-btn": "", "data-primary": "", "data-cm-compact": "", disabled: saving, onClick: save }, saving ? "写…" : "保存") : null,
+        !open.binary && dirty ? h("span", { "data-cm-dim": "" }, "改过，没保存") : null,
+        !open.binary && !dirty ? h("span", { "data-cm-dim": "" }, "没有改动") : null
+      )
+    ) : null;
+    return h(
+      "div",
+      { "data-cm-files": "" },
+      head,
+      error && dir ? h("div", { "data-cm-warn": "" }, error) : null,
+      h(
+        "div",
+        { "data-cm-fgrid": "" },
+        h("div", { "data-cm-fcol": "" }, paneBody),
+        editorBody
+      )
+    );
+  }
+
+  // src/client/forms.js
+  function CreateContainerForm({ nodes, networks, bridges, defaultNodeId, draft, busy, onCreated }) {
+    const d = draft || {};
+    const [nodeId, setNodeId] = react_default.useState(d.nodeId || defaultNodeId || (nodes[0] ? nodes[0].id : ""));
+    const node = nodes.find((item) => item.id === nodeId) || nodes[0] || null;
+    const isLxc = Boolean(node && node.kind === "lxc");
+    const [name, setName] = react_default.useState(d.name || "");
+    const [image, setImage] = react_default.useState(d.image || "docker.io/library/alpine:latest");
+    const [network, setNetwork] = react_default.useState(d.network || "");
+    const [portsText, setPortsText] = react_default.useState(d.portsText || "");
+    const [envText, setEnvText] = react_default.useState(d.envText || "");
+    const [volumesText, setVolumesText] = react_default.useState(d.volumesText || "");
+    const [commandText, setCommandText] = react_default.useState(d.commandText || "");
+    const [restart, setRestart] = react_default.useState(d.restart || "no");
+    const [memory, setMemory] = react_default.useState(d.memory || "");
+    const [cpus, setCpus] = react_default.useState(d.cpus || "");
+    const [lxcCores, setLxcCores] = react_default.useState(d.cores || "");
+    const [lxcSwap, setLxcSwap] = react_default.useState(d.swap || "");
+    const [distro, setDistro] = react_default.useState(d.distro || "alpine");
+    const [release, setRelease] = react_default.useState(d.release || "3.22");
+    const [arch, setArch] = react_default.useState(d.arch || "arm64");
+    const [manualDistro, setManualDistro] = react_default.useState(false);
+    const [manualRelease, setManualRelease] = react_default.useState(false);
+    const bridgeList = Array.isArray(bridges) ? bridges : [];
+    const hasNatBridge = bridgeList.some((item) => item.name === "lxcbr0");
+    const defaultBridge = "lxcbr0";
+    const [lxcNet, setLxcNet] = react_default.useState(d.lxcNet || defaultBridge);
+    const [ipMode, setIpMode] = react_default.useState(d.ipMode || "dhcp");
+    const [diskSize, setDiskSize] = react_default.useState(d.diskSize || "8G");
+    const [backend, setBackend] = react_default.useState(d.backend || "loop");
+    const [dataDisks, setDataDisks] = react_default.useState(Array.isArray(d.dataDisks) ? d.dataDisks : []);
+    const [ipAddress, setIpAddress] = react_default.useState(d.ipAddress || "");
+    const [ipGateway, setIpGateway] = react_default.useState(d.ipGateway || "");
+    const [ip6Mode, setIp6Mode] = react_default.useState(d.ip6Mode || "off");
+    const [ip6Address, setIp6Address] = react_default.useState(d.ip6Address || "");
+    const [ip6Gateway, setIp6Gateway] = react_default.useState(d.ip6Gateway || "");
+    const [lxcMac, setLxcMac] = react_default.useState(d.lxcMac || randomMac());
+    const [lxcMacAuto, setLxcMacAuto] = react_default.useState(!d.lxcMac);
+    const [start, setStart] = react_default.useState(d.start !== false);
+    const [autostart, setAutostart] = react_default.useState(d.autostart === true);
+    const [images, setImages] = react_default.useState([]);
+    const [suggestions, setSuggestions] = react_default.useState([]);
+    const [error, setError] = react_default.useState(null);
+    const [working, setWorking] = react_default.useState(false);
+    const [stage, setStage] = react_default.useState("");
+    const nodeKey = node ? node.id : "";
+    react_default.useEffect(() => {
+      if (!nodeKey) return;
+      jget("/images?node=" + encodeURIComponent(nodeKey)).then((data) => setImages(Array.isArray(data) ? data : data && Array.isArray(data.images) ? data.images : [])).catch(() => setImages([]));
+      jget("/lxc/templates").then((data) => setSuggestions(data && Array.isArray(data.suggestions) ? data.suggestions : [])).catch(() => setSuggestions([]));
+    }, [nodeKey]);
+    const releasesFor = (current) => {
+      const found = suggestions.find((item) => item.distro === current);
+      return found && Array.isArray(found.releases) ? found.releases : [];
+    };
+    const optionsWith = (current, list) => {
+      const all = Array.isArray(list) ? list.slice() : [];
+      if (current && !all.includes(current)) all.unshift(current);
+      return all;
+    };
+    const patchDisk = (index, patch) => setDataDisks((list) => list.map((item, at) => at === index ? { ...item, ...patch } : item));
+    function pickDistro(next) {
+      setDistro(next);
+      const releases = releasesFor(next);
+      if (releases.length > 0) setRelease(releases[0]);
+    }
+    async function submit() {
+      if (!node) {
+        setError("没有可用节点。");
+        return;
+      }
+      setWorking(true);
+      setError(null);
+      setStage(isLxc ? "下载 rootfs 并创建…（可能要几分钟）" : "拉镜像并创建…");
+      try {
+        let body;
+        if (isLxc) {
+          body = {
+            node: node.id,
+            name: name.trim(),
+            distro: distro.trim(),
+            release: release.trim(),
+            arch,
+            start,
+            autostart,
+            backend,
+            ...backend === "loop" ? { diskSize: diskSize.trim() || "8G" } : {},
+            ...dataDisks.filter((item) => String(item.mount || "").trim()).length > 0 ? {
+              dataDisks: dataDisks.filter((item) => String(item.mount || "").trim()).map((item) => ({
+                size: String(item.size || "").trim() || "8G",
+                mount: String(item.mount || "").trim()
+              }))
+            } : {},
+            ...memory.trim() ? { memoryMax: memory.trim() } : {},
+            ...lxcSwap.trim() ? { swapMax: lxcSwap.trim() } : {},
+            ...lxcCores.trim() ? { cores: lxcCores.trim() } : {},
+            ...lxcNet === "none" ? { network: "none" } : {
+              network: {
+                type: "veth",
+                link: lxcNet,
+                hwaddr: lxcMac.trim() || void 0,
+                hwaddrAuto: lxcMacAuto,
+                ipv4: ipMode === "static" ? { mode: "static", address: ipAddress.trim(), gateway: ipGateway.trim() } : { mode: "dhcp" },
+                ipv6: ip6Mode === "static" ? { mode: "static", address: ip6Address.trim(), gateway: ip6Gateway.trim() } : { mode: ip6Mode }
+              }
+            }
+          };
+        } else {
+          body = {
+            node: node.id,
+            image: image.trim(),
+            ...name.trim() ? { name: name.trim() } : {},
+            ...network ? { network } : {},
+            ...portsText.trim() ? { ports: parsePortLines(portsText) } : {},
+            ...envText.trim() ? { env: parseEnvLines(envText) } : {},
+            ...volumesText.trim() ? { volumes: parseVolumeLines(volumesText) } : {},
+            ...commandText.trim() ? { command: commandText.trim().split(/\s+/) } : {},
+            ...restart !== "no" ? { restart } : {},
+            ...memory.trim() ? { memory: memory.trim() } : {},
+            ...cpus.trim() ? { cpus: cpus.trim() } : {}
+          };
+        }
+        const data = await jpost("/containers", body);
+        onCreated(data);
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setWorking(false);
+        setStage("");
+      }
+    }
+    const nodeOptions = nodes.map((item) => h("option", { key: item.id, value: item.id }, item.label + "（" + item.kind + "）"));
+    const nodeSelect = h(
+      "div",
+      { "data-cm-form": "" },
+      field("节点", h("select", { "data-cm-select": "", value: nodeId, onChange: (e) => setNodeId(e.target.value) }, ...nodeOptions))
+    );
+    const podmanFields = h(
+      "div",
+      { "data-cm-form": "" },
+      h("datalist", { id: "cm-image-list" }, ...images.map((item) => h("option", { key: item.reference, value: item.reference }))),
+      sec("基本信息"),
+      field("镜像", h("input", { "data-cm-input": "", value: image, list: "cm-image-list", spellCheck: false, onChange: (e) => setImage(e.target.value) })),
+      field("名字（可选）", h("input", { "data-cm-input": "", value: name, placeholder: "留空用随机名", onChange: (e) => setName(e.target.value) })),
+      field("网络", h(
+        "select",
+        { "data-cm-select": "", value: network, onChange: (e) => setNetwork(e.target.value) },
+        h("option", { value: "" }, "podman（默认）"),
+        ...networks.filter((item) => !node || item.nodeId === node.id).map((item) => h("option", { key: item.nodeId + "/" + item.name, value: item.name }, item.name + (item.subnet ? " · " + item.subnet : "")))
+      )),
+      field("重启策略", h(
+        "select",
+        { "data-cm-select": "", value: restart, onChange: (e) => setRestart(e.target.value) },
+        ...["no", "on-failure", "always", "unless-stopped"].map((value) => h("option", { key: value, value }, value))
+      )),
+      sec("资源"),
+      field("内存上限", h("input", { "data-cm-input": "", value: memory, placeholder: "256m / 1g，留空不限", onChange: (e) => setMemory(e.target.value) })),
+      field("CPU 上限", h("input", { "data-cm-input": "", value: cpus, placeholder: "1.5，留空不限", onChange: (e) => setCpus(e.target.value) })),
+      sec("端口与挂载"),
+      fieldWide("端口（一行一条）", linesBox(portsText, setPortsText, "8080:80\n8443:443/udp")),
+      fieldWide("环境变量（一行一条）", linesBox(envText, setEnvText, "TZ=Asia/Shanghai\nLANG=C.UTF-8")),
+      fieldWide("挂载（一行一条）", linesBox(volumesText, setVolumesText, "/srv/data:/data\n/home/x:/x:ro")),
+      fieldWide("启动命令（可选）", h("input", { "data-cm-input": "", value: commandText, placeholder: "留空用镜像自带的", spellCheck: false, onChange: (e) => setCommandText(e.target.value) }))
+    );
+    const CUSTOM = "__custom__";
+    const distroChoices = optionsWith(distro, suggestions.map((item) => item.distro));
+    const releaseChoices = optionsWith(release, releasesFor(distro));
+    const manualRow = (value, onInput, back) => h(
+      "div",
+      { style: { display: "flex", gap: "6px", alignItems: "center" } },
+      h("input", { "data-cm-input": "", value, style: { flex: "1", minWidth: "0" }, onChange: (e) => onInput(e.target.value.trim()) }),
+      h("button", { "data-cm-btn": "", onClick: back }, "候选")
+    );
+    const lxcFields = h(
+      "div",
+      { "data-cm-form": "" },
+      sec("基本信息"),
+      field("名字", h("input", { "data-cm-input": "", value: name, placeholder: "例如 web-01", onChange: (e) => setName(e.target.value) })),
+      field("发行版", manualDistro ? manualRow(distro, pickDistro, () => setManualDistro(false)) : h(
+        "select",
+        {
+          "data-cm-select": "",
+          value: distro,
+          onChange: (e) => {
+            const next = e.target.value;
+            if (next === CUSTOM) {
+              setManualDistro(true);
+              return;
+            }
+            pickDistro(next);
+          }
+        },
+        ...distroChoices.map((value) => h("option", { key: value, value }, value)),
+        h("option", { key: CUSTOM, value: CUSTOM }, "其他（手填）")
+      )),
+      field("版本", manualRelease ? manualRow(release, setRelease, () => setManualRelease(false)) : h(
+        "select",
+        {
+          "data-cm-select": "",
+          value: release,
+          onChange: (e) => {
+            const next = e.target.value;
+            if (next === CUSTOM) {
+              setManualRelease(true);
+              return;
+            }
+            setRelease(next);
+          }
+        },
+        ...releaseChoices.map((value) => h("option", { key: value, value }, value)),
+        h("option", { key: CUSTOM, value: CUSTOM }, "其他（手填）")
+      )),
+      field("架构", h(
+        "select",
+        { "data-cm-select": "", value: arch, onChange: (e) => setArch(e.target.value) },
+        ...["arm64", "amd64"].map((value) => h("option", { key: value, value }, value))
+      )),
+      sec("网络"),
+      field("网桥", h(
+        "select",
+        { "data-cm-select": "", value: lxcNet, onChange: (e) => setLxcNet(e.target.value) },
+        ...hasNatBridge ? bridgeList.filter((item) => item.name === "lxcbr0").map((item) => h(
+          "option",
+          { key: item.name, value: item.name },
+          item.name + (item.address ? "（" + item.address + "）" : "")
+        )) : [h("option", { key: "lxcbr0", value: "lxcbr0" }, "lxcbr0")],
+        ...bridgeList.filter((item) => item.name !== "lxcbr0").map((item) => h(
+          "option",
+          { key: item.name, value: item.name },
+          item.name + (item.address ? "（" + item.address + "）" : "")
+        )),
+        h("option", { key: "none", value: "none" }, "不接网络")
+      )),
+      bridgeList.length > 0 && lxcNet !== "lxcbr0" && lxcNet !== "none" ? fieldWide("", h(
+        "div",
+        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+        "挂 " + lxcNet + " 意味着容器直接进这个网段，和宿主同级；要 DHCP 才拿得到地址。"
+      )) : null,
+      lxcNet === "none" ? null : fieldWide("MAC 地址", h(
+        "div",
+        { style: { display: "flex", gap: "8px", alignItems: "center" } },
+        h("input", {
+          "data-cm-input": "",
+          value: lxcMac,
+          spellCheck: false,
+          style: { flex: "0 0 200px", fontFamily: "var(--cm-mono)", ...MAC_RE.test(lxcMac.trim()) ? {} : { borderColor: "var(--cm-danger)" } },
+          onChange: (e) => {
+            setLxcMac(e.target.value);
+            setLxcMacAuto(false);
+          }
+        }),
+        h("button", {
+          "data-cm-btn": "",
+          type: "button",
+          onClick: () => {
+            setLxcMac(randomMac());
+            setLxcMacAuto(true);
+          }
+        }, "随机换一个"),
+        h(
+          "span",
+          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+          MAC_RE.test(lxcMac.trim()) ? lxcMacAuto ? "写死进 lxc.net.0.hwaddr —— 容器里 ip link 看到的永远是这一个。撞了会自动换一个。" : "写死进 lxc.net.0.hwaddr —— 你指定的值，撞了会被拦下来，不会偷偷换掉。" : "格式不对：要 6 组两位十六进制，例如 00:16:3e:8a:1c:44。"
+        )
+      )),
+      // 不接网络就没有网卡，地址几栏一起藏掉（用 null，别留空 div 占位）。
+      lxcNet === "none" ? null : field("IPv4", h(
+        "select",
+        { "data-cm-select": "", value: ipMode, onChange: (e) => setIpMode(e.target.value) },
+        h("option", { value: "dhcp" }, "DHCP"),
+        h("option", { value: "static" }, "静态")
+      )),
+      lxcNet !== "none" && ipMode === "static" ? field("IPv4 地址", h("input", { "data-cm-input": "", value: ipAddress, placeholder: "10.0.3.200/24", onChange: (e) => setIpAddress(e.target.value) })) : null,
+      lxcNet !== "none" && ipMode === "static" ? field("IPv4 网关", h("input", { "data-cm-input": "", value: ipGateway, placeholder: "10.0.3.1，可留空", onChange: (e) => setIpGateway(e.target.value) })) : null,
+      lxcNet === "none" ? null : field("IPv6", h(
+        "select",
+        { "data-cm-select": "", value: ip6Mode, onChange: (e) => setIp6Mode(e.target.value) },
+        h("option", { value: "off" }, "关闭"),
+        h("option", { value: "dhcp" }, "DHCPv6"),
+        h("option", { value: "static" }, "静态")
+      )),
+      lxcNet !== "none" && ip6Mode === "dhcp" ? fieldWide("", h(
+        "div",
+        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+        "DHCPv6 不在 LXC 配置里写死地址，靠容器内的客户端去拿 —— 宿主那边得有 RA 或 DHCPv6 服务，否则拿不到。"
+      )) : null,
+      lxcNet !== "none" && ip6Mode === "static" ? field("IPv6 地址", h("input", { "data-cm-input": "", value: ip6Address, placeholder: "2408:8207::5/64", onChange: (e) => setIp6Address(e.target.value) })) : null,
+      lxcNet !== "none" && ip6Mode === "static" ? field("IPv6 网关", h("input", { "data-cm-input": "", value: ip6Gateway, placeholder: "fe80::1，可留空", onChange: (e) => setIp6Gateway(e.target.value) })) : null,
+      sec("资源"),
+      field("内存上限", h("input", { "data-cm-input": "", value: memory, placeholder: "256m，留空不限", onChange: (e) => setMemory(e.target.value) })),
+      field("swap 上限", h("input", { "data-cm-input": "", value: lxcSwap, placeholder: "512m，留空不限", onChange: (e) => setLxcSwap(e.target.value) })),
+      field("CPU 核心数", h("input", { "data-cm-input": "", type: "number", min: "1", value: lxcCores, placeholder: "例如 4，留空不绑核", onChange: (e) => setLxcCores(e.target.value) })),
+      field("rootfs 后端", h(
+        "select",
+        {
+          "data-cm-select": "",
+          value: backend,
+          onChange: (e) => setBackend(e.target.value)
+        },
+        h("option", { value: "loop" }, "loop（一块虚拟磁盘，可限大小）"),
+        h("option", { value: "dir" }, "dir（宿主上的目录，不占 loop 设备）")
+      )),
+      backend === "loop" ? field("磁盘大小", h("input", { "data-cm-input": "", value: diskSize, placeholder: "8G", onChange: (e) => setDiskSize(e.target.value) })) : field("磁盘大小", h("span", { "data-cm-dim": "" }, "dir 后端没有磁盘大小，rootfs 直接长在宿主文件系统上")),
+      sec("磁盘"),
+      fieldWide("额外数据盘", h(
+        "div",
+        null,
+        ...dataDisks.map((disk, index) => h(
+          "div",
+          { key: "cm-disk-" + index, style: { display: "flex", gap: "6px", marginBottom: "4px" } },
+          h("input", { "data-cm-input": "", value: disk.size || "", placeholder: "20G", style: { width: "96px" }, onChange: (e) => patchDisk(index, { size: e.target.value }) }),
+          h("input", { "data-cm-input": "", value: disk.mount || "", placeholder: "容器内挂载点，例如 data", style: { flex: "1" }, onChange: (e) => patchDisk(index, { mount: e.target.value }) }),
+          h("button", { "data-cm-btn": "", type: "button", disabled: busy, onClick: () => setDataDisks((list) => list.filter((_, at) => at !== index)) }, "×")
+        )),
+        h("button", { "data-cm-btn": "", type: "button", disabled: busy, onClick: () => setDataDisks((list) => [...list, { size: "20G", mount: "data" + (list.length || "") }]) }, "＋ 加一块数据盘"),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "4px" } },
+          backend === "loop" ? "rootfs 是 " + (name.trim() || "<名字>") + "-0.img，数据盘按 -1、-2 往下排；都落在 /opt/dsh-container/lxc/" + (name.trim() || "<名字>") + "/。" : "rootfs 是宿主上的目录 /var/lib/lxc/" + (name.trim() || "<名字>") + "/rootfs；数据盘仍然是 loop 镜像，落在 /opt/dsh-container/lxc/" + (name.trim() || "<名字>") + "/。"
+        )
+      ))
+    );
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, isLxc ? "新建 LXC 容器" : "新建 Podman 容器"),
+        nodeSelect,
+        isLxc ? lxcFields : podmanFields,
+        isLxc ? h(
+          "div",
+          { "data-cm-actions": "" },
+          h(
+            "label",
+            { style: { display: "flex", gap: "6px", alignItems: "center", fontSize: "var(--cm-f-sm)" } },
+            h("input", { type: "checkbox", checked: start, onChange: (e) => setStart(e.target.checked) }),
+            "创建后启动"
+          ),
+          h(
+            "label",
+            { style: { display: "flex", gap: "6px", alignItems: "center", fontSize: "var(--cm-f-sm)" } },
+            h("input", { type: "checkbox", checked: autostart, onChange: (e) => setAutostart(e.target.checked) }),
+            "开机自启"
+          ),
+          h("div", { "data-cm-grow": "" }),
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: submit }, working ? stage || "创建中…" : "创建")
+        ) : h(
+          "div",
+          { "data-cm-actions": "" },
+          h("div", { "data-cm-grow": "" }),
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: submit }, working ? stage || "创建中…" : "创建")
+        )
+      ),
+      error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
+      h(
+        "div",
+        { "data-cm-dim": "", style: { marginTop: "6px" } },
+        isLxc ? "LXC 要联网从 images.linuxcontainers.org 拉 rootfs，慢的话几分钟；rootless/权限问题会原样报错，不会假装成功。" : "rootless Podman 绑不了 1024 以下的宿主端口；镜像名写全一点（docker.io/library/...）拉取更稳。"
+      )
+    );
+  }
+  function NetworkCreateForm({ node, busy, onDone }) {
+    const [name, setName] = react_default.useState("cm-net");
+    const [driver, setDriver] = react_default.useState("bridge");
+    const [subnet, setSubnet] = react_default.useState("10.99.0.0/24");
+    const [gateway, setGateway] = react_default.useState("");
+    const [internal, setInternal] = react_default.useState(false);
+    const [error, setError] = react_default.useState(null);
+    const [working, setWorking] = react_default.useState(false);
+    async function submit() {
+      setWorking(true);
+      try {
+        const result = await jpost("/networks", {
+          node: node.id,
+          op: "create",
+          name,
+          driver,
+          ...subnet ? { subnet } : {},
+          ...gateway ? { gateway } : {},
+          ...internal ? { internal: true } : {}
+        });
+        setError(null);
+        onDone();
+        void result;
+      } catch (e) {
+        setError(e.message);
+      } finally {
+        setWorking(false);
+      }
+    }
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "新建网络"),
+      h(
+        "div",
+        { "data-cm-form": "" },
+        field("名字", h("input", { "data-cm-input": "", value: name, onChange: (e) => setName(e.target.value) })),
+        field("驱动", h(
+          "select",
+          { "data-cm-select": "", value: driver, onChange: (e) => setDriver(e.target.value) },
+          ...["bridge", "macvlan", "ipvlan"].map((value) => h("option", { key: value, value }, value))
+        )),
+        field("子网", h("input", { "data-cm-input": "", value: subnet, onChange: (e) => setSubnet(e.target.value) })),
+        field("网关（可选）", h("input", { "data-cm-input": "", value: gateway, onChange: (e) => setGateway(e.target.value) }))
+      ),
+      h(
+        "div",
+        { "data-cm-actions": "" },
+        h(
+          "label",
+          { style: { display: "flex", gap: "6px", alignItems: "center", fontSize: "var(--cm-f-sm)" } },
+          h("input", { type: "checkbox", checked: internal, onChange: (e) => setInternal(e.target.checked) }),
+          "internal（无出站）"
+        ),
+        h("div", { "data-cm-grow": "" }),
+        h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: submit }, working ? "提交中…" : "创建（会挂起）")
+      ),
+      error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
+      h(
+        "div",
+        { "data-cm-dim": "", style: { marginTop: "6px" } },
+        "rootless Podman 建 macvlan/ipvlan 网络需要 CAP_NET_ADMIN（宿主上要有 root 通道）；驱动一般已在内核里。失败时错误会原样显示。"
+      )
+    );
+  }
+
+  // src/client/panel.js
   function Panel() {
     const [snap, setSnap] = react_default.useState(null);
     const [error, setError] = react_default.useState(null);
@@ -6877,7 +8003,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       try {
         const result = await jpost("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/commit", { image });
         setCommitDraft(null);
-        const queued = noteJobResult2(result);
+        const queued = noteJobResult(result);
         if (queued) {
           setToast({ text: queued });
         } else if (result && result.status === "pending") {
@@ -6923,7 +8049,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       setBusy(true);
       try {
         const result = await jpost("/actions/confirm", { token });
-        const queued = noteJobResult2(result && result.result);
+        const queued = noteJobResult(result && result.result);
         setToast(queued ? "已入队：" + queued : "已执行。");
         load(false);
       } catch (e) {
@@ -7982,7 +9108,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
         (jobsList.find((job) => job.id === jobTailId).tail || []).join("\n") || "（还没有输出）"
       ) : null
     );
-    const toastView = toast ? h("div", { "data-cm-toast": "", role: toast && toast.bad ? "alert" : "status", "aria-live": "polite", ...toast && toast.bad ? { "data-bad": "" } : {} }, toast && toast.text ? t2(toast.text) : t2(String(toast))) : null;
+    const toastView = toast ? h("div", { "data-cm-toast": "", role: toast && toast.bad ? "alert" : "status", "aria-live": "polite", ...toast && toast.bad ? { "data-bad": "" } : {} }, toast && toast.text ? t(toast.text) : t(String(toast))) : null;
     const podmanNode = nodes.find((item) => item.kind === "podman") || null;
     const podmanNodeId = podmanNode ? podmanNode.id : liveNodeId;
     const lxcNode = nodes.find((item) => item.kind === "lxc") || null;
@@ -8088,1963 +9214,8 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       )
     );
   }
-  function LimitsCard({ container, node, busy }) {
-    const limits = container.limits || {};
-    const [memory, setMemory] = react_default.useState(limits.memory ? formatBytesShort2(limits.memory) : "");
-    const [cpus, setCpus] = react_default.useState(limits.cpus ? String(limits.cpus) : "");
-    const [working, setWorking] = react_default.useState(false);
-    const [error, setError] = react_default.useState(null);
-    const [done, setDone] = react_default.useState(null);
-    async function save() {
-      setWorking(true);
-      setError(null);
-      setDone(null);
-      try {
-        await jpost("/containers/" + encodeURIComponent(node.id) + "/" + encodeURIComponent(container.name) + "/limits", {
-          memory: memory.trim() || 0,
-          cpus: cpus.trim() || 0
-        });
-        setDone("已生效");
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setWorking(false);
-      }
-    }
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "资源限制"),
-      h(
-        "div",
-        { "data-cm-form": "" },
-        field("内存", h("input", { "data-cm-input": "", value: memory, placeholder: "256m / 1g，留空 = 不限", onChange: (e) => setMemory(e.target.value) })),
-        field("CPU", h("input", { "data-cm-input": "", value: cpus, placeholder: "1.5，留空 = 不限", onChange: (e) => setCpus(e.target.value) }))
-      ),
-      h(
-        "div",
-        { "data-cm-actions": "" },
-        h("div", { "data-cm-grow": "" }),
-        h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: save }, working ? "保存中…" : "保存")
-      ),
-      error ? h("div", { "data-cm-warn": "", style: { marginTop: "6px" } }, error) : null,
-      done ? h("div", { "data-cm-dim": "", style: { marginTop: "6px" } }, done) : null,
-      h(
-        "div",
-        { "data-cm-dim": "", style: { marginTop: "6px" } },
-        "走 podman update，保存后会读回来核对是否真的生效 —— rootless podman 4.3.1 常常只写配置、不写 cgroup，那种情况会直接报错而不是假装成功。重启策略 / 端口 / 挂载改不了，要换就「以此配置新建」再删旧的。"
-      )
-    );
-  }
-  function ContainerMore({ container, node }) {
-    const [open, setOpen] = react_default.useState(false);
-    const isLxc = node && node.kind === "lxc";
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h(
-        "div",
-        { style: { display: "flex", gap: "8px", alignItems: "center" } },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "更多"),
-        h("div", { "data-cm-grow": "" }),
-        h("button", { "data-cm-btn": "", onClick: () => setOpen(!open) }, open ? "收起" : "展开原始数据")
-      ),
-      open ? h(ContainerRaw, { container, isLxc }) : null
-    );
-  }
-  function ContainerRaw({ container, isLxc }) {
-    const [raw, setRaw] = react_default.useState(null);
-    const [error, setError] = react_default.useState(null);
-    react_default.useEffect(() => {
-      let alive = true;
-      jget(`/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}`).then((data) => {
-        if (alive) setRaw(data);
-      }).catch((e) => {
-        if (alive) setError(e.message);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [container.nodeId, container.name]);
-    if (error) return h("div", { "data-cm-warn": "" }, error);
-    if (!raw) return h("div", { "data-cm-dim": "" }, "读取中…");
-    return h("pre", { "data-cm-pre": "" }, JSON.stringify(raw, null, 2));
-  }
-  function LogsPane({ container }) {
-    const [text, setText] = react_default.useState("");
-    const [error, setError] = react_default.useState(null);
-    const [tail, setTail] = react_default.useState(100);
-    const [loading, setLoading] = react_default.useState(false);
-    const [follow, setFollow] = react_default.useState(false);
-    const lastSince = react_default.useRef(null);
-    const boxRef = react_default.useRef(null);
-    const load = react_default.useCallback(async (followMode = false) => {
-      setLoading(true);
-      try {
-        const since = followMode && lastSince.current ? "&since=" + encodeURIComponent(lastSince.current) : "";
-        const data = await jget(`/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}/logs?tail=${tail}${since}`);
-        const next = data.text || "";
-        setText((previous) => {
-          if (!followMode || !previous) return next || "（没有输出）";
-          const merged = previous + (previous.endsWith("\n") ? "" : "\n") + next;
-          return merged.split("\n").slice(-5e3).join("\n");
-        });
-        lastSince.current = new Date(Date.now() - 1e3).toISOString();
-        setError(null);
-        if (followMode && boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight;
-      } catch (e) {
-        setError(e.message);
-      } finally {
-        setLoading(false);
-      }
-    }, [container.nodeId, container.name, tail]);
-    react_default.useEffect(() => {
-      lastSince.current = null;
-      load(false);
-    }, [load]);
-    react_default.useEffect(() => {
-      if (!follow) return void 0;
-      const timer = setInterval(() => {
-        if (!document.hidden) load(true);
-      }, 2e3);
-      return () => clearInterval(timer);
-    }, [follow, load]);
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h(
-          "div",
-          { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
-          h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, `${container.name} 的日志`),
-          h("div", { "data-cm-grow": "" }),
-          h("select", {
-            "data-cm-select": "",
-            value: String(tail),
-            onChange: (event) => setTail(Number(event.target.value) || 100)
-          }, ...[100, 300, 1e3, 2e3].map((value) => h("option", { key: value, value: String(value) }, `最近 ${value} 行`))),
-          h("button", { "data-cm-btn": "", ...follow ? { "data-primary": "" } : {}, onClick: () => setFollow((value) => !value) }, follow ? "暂停跟随" : "跟随"),
-          h("button", { "data-cm-btn": "", onClick: () => downloadText2(container.name + "-log.txt", text) }, "下载"),
-          h("button", { "data-cm-btn": "", disabled: loading, onClick: () => load(false) }, loading ? "读取中…" : "刷新")
-        ),
-        error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
-        h("pre", { ref: boxRef, "data-cm-pre": "", style: { marginTop: "8px", maxHeight: "60vh", overflow: "auto" } }, text)
-      ),
-      h("div", { "data-cm-dim": "" }, follow ? "每 2 秒拉取增量日志；切到后台时暂停。" : "当前是快照模式；点「跟随」查看增量日志。")
-    );
-  }
-  function PodmanConfigPane({ container }) {
-    const base = "/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name);
-    const [detail, setDetail] = react_default.useState(null);
-    const [loading, setLoading] = react_default.useState(true);
-    const [loadError, setLoadError] = react_default.useState(null);
-    const [tick, setTick] = react_default.useState(0);
-    const [hot, setHot] = react_default.useState({
-      cpus: "",
-      cpuShares: "",
-      cpusetCpus: "",
-      memory: "",
-      memoryReservation: "",
-      memorySwap: "",
-      blkioWeight: ""
-    });
-    const [hotBusy, setHotBusy] = react_default.useState(false);
-    const [hotToast, setHotToast] = react_default.useState(null);
-    const [draft, setDraft] = react_default.useState(null);
-    const [baseline, setBaseline] = react_default.useState(null);
-    const [revealedEnv, setRevealedEnv] = react_default.useState({});
-    const [coldBusy, setColdBusy] = react_default.useState(false);
-    const [coldToast, setColdToast] = react_default.useState(null);
-    const [error, setError] = react_default.useState(null);
-    react_default.useEffect(() => {
-      let alive = true;
-      setLoading(true);
-      setLoadError(null);
-      jget(base).then((data) => {
-        if (!alive) return;
-        setDetail(data);
-        const lim = data.limits || {};
-        setHot({
-          cpus: lim.cpus !== null && lim.cpus !== void 0 ? String(lim.cpus) : "",
-          cpuShares: lim.cpuShares ? String(lim.cpuShares) : "",
-          cpusetCpus: lim.cpusetCpus || "",
-          memory: lim.memory ? formatBytesShort2(lim.memory) || String(lim.memory) : "",
-          memoryReservation: lim.memoryReservation ? formatBytesShort2(lim.memoryReservation) || String(lim.memoryReservation) : "",
-          memorySwap: lim.memorySwap && lim.memorySwap > 0 ? formatBytesShort2(lim.memorySwap) || String(lim.memorySwap) : "",
-          blkioWeight: lim.blkioWeight ? String(lim.blkioWeight) : ""
-        });
-        const imm = data.immutable || {};
-        const policy = data.restartPolicy && data.restartPolicy.Name || "no";
-        const initialDraft = {
-          ports: (data.ports || []).map((p) => ({
-            hostIp: p.hostIp || "",
-            hostPort: p.hostPort === null || p.hostPort === void 0 ? "" : String(p.hostPort),
-            containerPort: String(p.containerPort || ""),
-            protocol: p.protocol || "tcp"
-          })),
-          volumes: (data.mounts || []).map((m) => ({
-            source: m.source || "",
-            destination: m.destination || "",
-            ro: m.rw === false
-          })),
-          env: Object.keys(data.env || {}).sort().map((key) => ({ key, value: String((data.env || {})[key] ?? "") })),
-          restart: policy,
-          command: (data.command || []).join(" "),
-          entrypoint: Array.isArray(data.entrypoint) ? data.entrypoint.join(" ") : data.entrypoint ? String(data.entrypoint) : "",
-          network: data.networkMode || "",
-          hostname: imm.hostname || "",
-          user: imm.user || "",
-          workdir: imm.workdir || "",
-          privileged: Boolean(imm.privileged),
-          autoRemove: Boolean(imm.autoRemove),
-          pidsLimit: lim.pidsLimit ? String(lim.pidsLimit) : "",
-          capAdd: (imm.capAdd || []).join(" "),
-          capDrop: (imm.capDrop || []).join(" "),
-          securityOpt: (imm.securityOpt || []).join(" ")
-        };
-        setDraft(initialDraft);
-        setBaseline(initialDraft);
-        setLoading(false);
-      }).catch((err) => {
-        if (!alive) return;
-        setLoadError(err.message || String(err));
-        setLoading(false);
-      });
-      return () => {
-        alive = false;
-      };
-    }, [base, tick]);
-    function setHotField(name, value) {
-      setHot((prev) => ({ ...prev, [name]: value }));
-    }
-    function setField(name, value) {
-      setDraft((prev) => prev ? { ...prev, [name]: value } : prev);
-    }
-    async function saveHot() {
-      if (!draft) return;
-      setHotBusy(true);
-      setHotToast(null);
-      setError(null);
-      try {
-        const payload = {};
-        if (hot.cpus.trim() !== "") payload.cpus = Number(hot.cpus);
-        if (hot.cpuShares.trim() !== "") payload.cpuShares = Number(hot.cpuShares);
-        if (hot.cpusetCpus.trim() !== "") payload.cpusetCpus = hot.cpusetCpus.trim();
-        if (hot.memory.trim() !== "") payload.memory = hot.memory.trim();
-        if (hot.memoryReservation.trim() !== "") payload.memoryReservation = hot.memoryReservation.trim();
-        if (hot.memorySwap.trim() !== "") payload.memorySwap = hot.memorySwap.trim();
-        if (hot.blkioWeight.trim() !== "") payload.blkioWeight = Number(hot.blkioWeight);
-        if (Object.keys(payload).length === 0) throw new Error("没有填任何限制项。");
-        await jpost(base + "/limits", payload);
-        setHotToast("已写入 cgroup，立即生效，不用重启容器");
-        setTick((n) => n + 1);
-      } catch (err) {
-        setError(err.message || String(err));
-      } finally {
-        setHotBusy(false);
-      }
-    }
-    async function saveCold() {
-      if (!draft) return;
-      if (diffDraft(baseline, draft).length === 0) {
-        setError("没有改任何参数，不需要重建。");
-        return;
-      }
-      setColdBusy(true);
-      setColdToast(null);
-      setError(null);
-      try {
-        const env = {};
-        for (const row of draft.env) {
-          const key = String(row.key || "").trim();
-          if (!key) continue;
-          env[key] = String(row.value === void 0 || row.value === null ? "" : row.value);
-        }
-        const ports = [];
-        for (const one of draft.ports) {
-          if (String(one.containerPort).trim() === "") continue;
-          ports.push({
-            hostIp: String(one.hostIp || "").trim(),
-            hostPort: String(one.hostPort).trim() === "" ? null : Number(one.hostPort),
-            containerPort: Number(one.containerPort),
-            protocol: one.protocol === "udp" ? "udp" : "tcp"
-          });
-        }
-        const volumes = [];
-        for (const one of draft.volumes) {
-          if (!String(one.source).trim() || !String(one.destination).trim()) continue;
-          volumes.push({ source: String(one.source).trim(), destination: String(one.destination).trim(), ro: Boolean(one.ro) });
-        }
-        const splitList = (text) => String(text || "").trim() === "" ? [] : String(text).trim().split(/\s+/);
-        const payload = {
-          ports,
-          volumes,
-          env,
-          restart: draft.restart || "no",
-          command: splitList(draft.command),
-          entrypoint: splitList(draft.entrypoint),
-          network: String(draft.network || "").trim(),
-          hostname: String(draft.hostname || "").trim(),
-          user: String(draft.user || "").trim(),
-          workdir: String(draft.workdir || "").trim(),
-          privileged: Boolean(draft.privileged),
-          autoRemove: Boolean(draft.autoRemove),
-          pidsLimit: String(draft.pidsLimit || "").trim() === "" ? null : Number(draft.pidsLimit),
-          capAdd: splitList(draft.capAdd),
-          capDrop: splitList(draft.capDrop),
-          securityOpt: splitList(draft.securityOpt)
-        };
-        const result = await jpost(base + "/recreate", payload);
-        if (result && result.status === "pending") {
-          setColdToast("已挂起 —— 去底部「待确认」点一下才会真正重建");
-        } else {
-          setColdToast("已按新参数重建，容器 ID 变了");
-        }
-        setTick((n) => n + 1);
-      } catch (err) {
-        setError(err.message || String(err));
-      } finally {
-        setColdBusy(false);
-      }
-    }
-    if (loading) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读取容器配置…"));
-    if (loadError) {
-      return h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "读不到配置"),
-        h("div", { "data-cm-warn": "" }, loadError),
-        h("button", { "data-cm-btn": "", onClick: () => setTick((n) => n + 1) }, "重试")
-      );
-    }
-    if (!draft) return null;
-    const limitsLive = detail && detail.limits ? detail.limits : {};
-    const changes = diffDraft(baseline, draft);
-    const restartOptions = [
-      ["no", "no —— 不自动重启"],
-      ["on-failure", "on-failure —— 非零退出才重启"],
-      ["always", "always —— 总是重启"],
-      ["unless-stopped", "unless-stopped —— 除非手动停掉"]
-    ];
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h(
-          "div",
-          { "data-cm-ghead": "", style: { paddingLeft: 0 } },
-          "运行时限制",
-          h("span", { "data-cm-dim": "", style: { marginLeft: "8px", fontWeight: "400" } }, "podman update · 立即生效")
-        ),
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          field("CPU 核数", h("input", { "data-cm-input": "", value: hot.cpus, placeholder: "例如 1.5，留空不改", onChange: (event) => setHotField("cpus", event.target.value) })),
-          field("CPU 权重", h("input", { "data-cm-input": "", value: hot.cpuShares, placeholder: "10–1000", onChange: (event) => setHotField("cpuShares", event.target.value) })),
-          field("绑核", h("input", { "data-cm-input": "", value: hot.cpusetCpus, placeholder: "例如 0-1 或 0,2", onChange: (event) => setHotField("cpusetCpus", event.target.value) }))
-        ),
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          field("内存上限", h("input", { "data-cm-input": "", value: hot.memory, placeholder: "例如 512m / 1g", onChange: (event) => setHotField("memory", event.target.value) })),
-          field("内存软限", h("input", { "data-cm-input": "", value: hot.memoryReservation, placeholder: "超过先回收", onChange: (event) => setHotField("memoryReservation", event.target.value) })),
-          field("内存 + swap", h("input", { "data-cm-input": "", value: hot.memorySwap, placeholder: "总上限，-1 = 不限", onChange: (event) => setHotField("memorySwap", event.target.value) }))
-        ),
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          field("块设备权重", h("input", { "data-cm-input": "", value: hot.blkioWeight, placeholder: "10–1000", onChange: (event) => setHotField("blkioWeight", event.target.value) })),
-          h("div", { "data-cm-grow": "" }),
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: hotBusy, onClick: saveHot }, hotBusy ? "写入中…" : "应用限制")
-        ),
-        hotToast ? h("div", { "data-cm-hintbox": "" }, hotToast) : null,
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginTop: "var(--cm-s3)" } },
-          "写进去就生效，容器不用重启。注意 podman inspect 里的 HostConfig 不会跟着变，",
-          h("span", null, "那是 podman 4.3.1 的老毛病——要看真实上限得读容器内的 cgroup，别拿 inspect 当没生效的证据。")
-        ),
-        h("div", { "data-cm-line": "" }),
-        h(
-          "div",
-          { "data-cm-kv": "" },
-          h("span", { "data-cm-dim": "" }, "建容器时的限制"),
-          h(
-            "span",
-            { "data-cm-mono": "" },
-            "mem=" + (limitsLive.memory ? formatBytesShort2(limitsLive.memory) : "不限") + " · pids=" + (limitsLive.pidsLimit ? limitsLive.pidsLimit : "不限")
-          )
-        )
-      ),
-      h(
-        "div",
-        { "data-cm-card": "", style: { marginTop: "var(--cm-s4)" } },
-        h(
-          "div",
-          { "data-cm-ghead": "", style: { paddingLeft: 0 } },
-          "容器参数",
-          h("span", { "data-cm-dim": "", style: { marginLeft: "8px", fontWeight: "400" } }, "podman run · 需重建生效")
-        ),
-        h(
-          "div",
-          { "data-cm-warn": "", style: { marginBottom: "var(--cm-s3)" } },
-          "这些参数在 podman run 那一刻就定死了，改只能重建容器：会换一个新的容器 ID，",
-          "容器里没挂在卷上的数据会丢。面板的做法是「先建新的、起来之后换名字、再删旧的」，",
-          "任一步失败都会把旧容器放回去，不会先删后建。"
-        ),
-        h("div", { "data-cm-sec": "" }, "端口映射"),
-        ...draft.ports.map((one, index) => h(
-          "div",
-          { key: "port" + index, "data-cm-formrow": "" },
-          field("宿主端口", h("input", { "data-cm-input": "", value: one.hostPort, placeholder: "留空 = 随机", onChange: (event) => {
-            const next = draft.ports.slice();
-            next[index] = { ...next[index], hostPort: event.target.value };
-            setField("ports", next);
-          } })),
-          field("容器端口", h("input", { "data-cm-input": "", value: one.containerPort, onChange: (event) => {
-            const next = draft.ports.slice();
-            next[index] = { ...next[index], containerPort: event.target.value };
-            setField("ports", next);
-          } })),
-          field("协议", h("select", { "data-cm-input": "", value: one.protocol, onChange: (event) => {
-            const next = draft.ports.slice();
-            next[index] = { ...next[index], protocol: event.target.value };
-            setField("ports", next);
-          } }, h("option", { value: "tcp" }, "tcp"), h("option", { value: "udp" }, "udp"))),
-          h("button", { "data-cm-btn": "", onClick: () => setField("ports", draft.ports.filter((_, i) => i !== index)) }, "删除")
-        )),
-        h("button", { "data-cm-btn": "", onClick: () => setField("ports", draft.ports.concat([{ hostIp: "", hostPort: "", containerPort: "", protocol: "tcp" }])) }, "＋ 加一条端口"),
-        h("div", { "data-cm-sec": "" }, "挂载"),
-        ...draft.volumes.map((one, index) => h(
-          "div",
-          { key: "vol" + index, "data-cm-formrow": "" },
-          field("宿主路径", h("input", { "data-cm-input": "", value: one.source, onChange: (event) => {
-            const next = draft.volumes.slice();
-            next[index] = { ...next[index], source: event.target.value };
-            setField("volumes", next);
-          } })),
-          field("容器路径", h("input", { "data-cm-input": "", value: one.destination, onChange: (event) => {
-            const next = draft.volumes.slice();
-            next[index] = { ...next[index], destination: event.target.value };
-            setField("volumes", next);
-          } })),
-          h(
-            "label",
-            { "data-cm-check": "" },
-            h("input", { type: "checkbox", checked: Boolean(one.ro), onChange: (event) => {
-              const next = draft.volumes.slice();
-              next[index] = { ...next[index], ro: event.target.checked };
-              setField("volumes", next);
-            } }),
-            "只读"
-          ),
-          h("button", { "data-cm-btn": "", onClick: () => setField("volumes", draft.volumes.filter((_, i) => i !== index)) }, "删除")
-        )),
-        h("button", { "data-cm-btn": "", onClick: () => setField("volumes", draft.volumes.concat([{ source: "", destination: "", ro: false }])) }, "＋ 加一条挂载"),
-        // 只给「全部隐藏」这一个方向：一键把已经点开的又盖回去是安全的，
-        // 反过来的「全部显示」不给 —— 一次点击把整屏密钥摊在投影上，代价太大。
-        h(
-          "div",
-          { "data-cm-sec": "", style: { display: "flex", alignItems: "center", gap: "var(--cm-s3)" } },
-          "环境变量",
-          Object.keys(revealedEnv).some((k) => revealedEnv[k]) ? h("button", { "data-cm-btn": "", onClick: () => setRevealedEnv({}) }, "全部隐藏") : null
-        ),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginBottom: "var(--cm-s2)" } },
-          "键名里带 SECRET / KEY / PASS / TOKEN / PWD / AUTH / CREDENTIAL 的默认打码；",
-          "TOKEN_EXPIRY / AUTH_MODE 这类明显不是口令的键不打码。要看哪条单独点「显示」。"
-        ),
-        ...draft.env.map((one, index) => {
-          const secret = isSecretKey(one.key);
-          const plain = !secret || Boolean(revealedEnv[index]);
-          return h(
-            "div",
-            { key: "env" + index, "data-cm-formrow": "" },
-            field("键", h("input", { "data-cm-input": "", value: one.key, onChange: (event) => {
-              const next = draft.env.slice();
-              next[index] = { ...next[index], key: event.target.value };
-              setField("env", next);
-            } })),
-            field("值", h("input", {
-              "data-cm-input": "",
-              type: plain ? "text" : "password",
-              value: one.value,
-              onChange: (event) => {
-                const next = draft.env.slice();
-                next[index] = { ...next[index], value: event.target.value };
-                setField("env", next);
-              }
-            })),
-            secret ? h(
-              "button",
-              { "data-cm-btn": "", onClick: () => setRevealedEnv((prev) => ({ ...prev, [index]: !prev[index] })) },
-              revealedEnv[index] ? "隐藏" : "显示"
-            ) : null,
-            h("button", { "data-cm-btn": "", title: "复制这个值", onClick: () => copyText(one.value) }, "复制"),
-            h("button", { "data-cm-btn": "", onClick: () => {
-              setRevealedEnv({});
-              setField("env", draft.env.filter((_, i) => i !== index));
-            } }, "删除")
-          );
-        }),
-        h("button", { "data-cm-btn": "", onClick: () => setField("env", draft.env.concat([{ key: "", value: "" }])) }, "＋ 加一条环境变量"),
-        h("div", { "data-cm-sec": "" }, "启动与身份"),
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          field("重启策略", h(
-            "select",
-            { "data-cm-input": "", value: draft.restart, onChange: (event) => setField("restart", event.target.value) },
-            ...restartOptions.map((pair) => h("option", { key: pair[0], value: pair[0] }, pair[1]))
-          )),
-          field("网络模式", h("input", { "data-cm-input": "", value: draft.network, placeholder: "例如 host / bridge / 网络名", onChange: (event) => setField("network", event.target.value) })),
-          field("主机名", h("input", { "data-cm-input": "", value: draft.hostname, onChange: (event) => setField("hostname", event.target.value) }))
-        ),
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          field("运行用户", h("input", { "data-cm-input": "", value: draft.user, placeholder: "例如 1000:1000", onChange: (event) => setField("user", event.target.value) })),
-          field("工作目录", h("input", { "data-cm-input": "", value: draft.workdir, placeholder: "例如 /app", onChange: (event) => setField("workdir", event.target.value) })),
-          field("PID 上限", h("input", { "data-cm-input": "", value: draft.pidsLimit, placeholder: "只能建时设", onChange: (event) => setField("pidsLimit", event.target.value) }))
-        ),
-        field("启动命令（空格分隔，留空 = 用镜像的）", h("input", { "data-cm-input": "", value: draft.command, onChange: (event) => setField("command", event.target.value) })),
-        field("entrypoint（空格分隔，留空 = 用镜像的）", h("input", { "data-cm-input": "", value: draft.entrypoint, onChange: (event) => setField("entrypoint", event.target.value) })),
-        h("div", { "data-cm-sec": "" }, "权限"),
-        h(
-          "div",
-          { "data-cm-formrow": "" },
-          field("新增 capabilities（空格分隔）", h("input", { "data-cm-input": "", value: draft.capAdd, placeholder: "例如 NET_ADMIN", onChange: (event) => setField("capAdd", event.target.value) })),
-          field("丢弃 capabilities（空格分隔）", h("input", { "data-cm-input": "", value: draft.capDrop, placeholder: "例如 SYS_ADMIN", onChange: (event) => setField("capDrop", event.target.value) }))
-        ),
-        field("安全选项（空格分隔）", h("input", { "data-cm-input": "", value: draft.securityOpt, placeholder: "例如 no-new-privileges", onChange: (event) => setField("securityOpt", event.target.value) })),
-        h(
-          "label",
-          { "data-cm-check": "" },
-          h("input", { type: "checkbox", checked: Boolean(draft.privileged), onChange: (event) => setField("privileged", event.target.checked) }),
-          "特权模式（--privileged，容器内等于宿主 root）"
-        ),
-        h(
-          "label",
-          { "data-cm-check": "" },
-          h("input", { type: "checkbox", checked: Boolean(draft.autoRemove), onChange: (event) => setField("autoRemove", event.target.checked) }),
-          "退出后自动删除容器（--rm）"
-        ),
-        // 差量表：重建是不可逆的（换新 ID），点之前必须看清改了哪几项。
-        changes.length > 0 ? h(
-          "div",
-          { "data-cm-diff": "" },
-          h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "即将变更 " + changes.length + " 项"),
-          ...changes.map((item) => h(
-            "div",
-            { key: item.key, "data-cm-portrow": "" },
-            h("span", { "data-cm-portpill": "", "data-muted": "" }, item.label),
-            h("span", { "data-cm-portarrow": "" }, "原 " + item.before),
-            h("span", { "data-cm-portarrow": "" }, "→"),
-            h("span", { "data-cm-portpill": "" }, item.after)
-          ))
-        ) : h(
-          "div",
-          { "data-cm-dim": "", style: { marginTop: "var(--cm-s3)" } },
-          "当前没有改动。动哪一项，下面的按钮才会亮。"
-        ),
-        h(
-          "div",
-          { "data-cm-actions": "" },
-          h("button", {
-            "data-cm-btn": "",
-            "data-primary": "",
-            disabled: coldBusy || changes.length === 0,
-            onClick: saveCold
-          }, coldBusy ? "提交中…" : changes.length === 0 ? "无参数变更" : "审查变更并重建（" + changes.length + " 项）")
-        ),
-        coldToast ? h("div", { "data-cm-hintbox": "" }, coldToast) : null,
-        error ? h("div", { "data-cm-warn": "" }, error) : null
-      ),
-      h(
-        "div",
-        { "data-cm-card": "", style: { marginTop: "var(--cm-s4)" } },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "只读信息"),
-        h(
-          "div",
-          { "data-cm-kv": "" },
-          h("span", { "data-cm-dim": "" }, "镜像"),
-          h("span", { "data-cm-mono": "" }, detail && detail.image ? detail.image : "—"),
-          h("span", { "data-cm-dim": "" }, "容器 ID"),
-          h("span", { "data-cm-mono": "" }, detail && detail.shortId ? detail.shortId : "—"),
-          h("span", { "data-cm-dim": "" }, "状态"),
-          h("span", { "data-cm-mono": "" }, detail && detail.state ? detail.state : "—"),
-          h("span", { "data-cm-dim": "" }, "PID"),
-          h("span", { "data-cm-mono": "" }, detail && detail.pid ? String(detail.pid) : "—")
-        )
-      )
-    );
-  }
-  function LxcConfigShell({ container, bridges, onToast }) {
-    const [seg, setSeg] = react_default.useState("nic");
-    const ref = { nodeId: container.nodeId, name: container.name };
-    const segs = [
-      ["nic", "网卡与资源"],
-      ["mount", "挂载点"],
-      ["snap", "快照"]
-    ];
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-seg": "" },
-        ...segs.map(([id, label]) => h("button", {
-          key: id,
-          "data-cm-segitem": "",
-          "data-active": seg === id ? "" : void 0,
-          onClick: () => setSeg(id)
-        }, label))
-      ),
-      seg === "nic" ? h(ConfigPane, { container, bridges }) : seg === "mount" ? h(MountsPane, { container: ref, onToast }) : h(SnapshotsPane, { container: ref, onToast })
-    );
-  }
-  function ConfigPane({ container, bridges }) {
-    const [nicText, setNicText] = react_default.useState("");
-    const [nicLink, setNicLink] = react_default.useState("lxcbr0");
-    const [nicIpMode, setNicIpMode] = react_default.useState("dhcp");
-    const [nicIp, setNicIp] = react_default.useState("");
-    const [nicGw, setNicGw] = react_default.useState("");
-    const [nic6Mode, setNic6Mode] = react_default.useState("off");
-    const [nic6Ip, setNic6Ip] = react_default.useState("");
-    const [nic6Gw, setNic6Gw] = react_default.useState("");
-    const [nicRawMode, setNicRawMode] = react_default.useState(false);
-    const [nicMac, setNicMac] = react_default.useState("");
-    const [nicMacAuto, setNicMacAuto] = react_default.useState(false);
-    const [nicHadMac, setNicHadMac] = react_default.useState(false);
-    const [error, setError] = react_default.useState(null);
-    const [busy, setBusy] = react_default.useState(false);
-    const [toast, setToast] = react_default.useState(null);
-    const bridgeList = Array.isArray(bridges) ? bridges : [];
-    const [autostartOn, setAutostartOn] = react_default.useState(false);
-    const [memoryText, setMemoryText] = react_default.useState("");
-    const [settingsBusy, setSettingsBusy] = react_default.useState(false);
-    const [settingsToast, setSettingsToast] = react_default.useState(null);
-    const [coresText, setCoresText] = react_default.useState("");
-    const [swapText, setSwapText] = react_default.useState("");
-    const [liveInfo, setLiveInfo] = react_default.useState(null);
-    const [resourceBusy, setResourceBusy] = react_default.useState(false);
-    const [resourceToast, setResourceToast] = react_default.useState(null);
-    const [hostnameText, setHostnameText] = react_default.useState("");
-    const [startOrderText, setStartOrderText] = react_default.useState("");
-    const [startDelayText, setStartDelayText] = react_default.useState("");
-    const [initCmdText, setInitCmdText] = react_default.useState("");
-    const [capDropText, setCapDropText] = react_default.useState("");
-    const [cpuQuotaText, setCpuQuotaText] = react_default.useState("");
-    const [cpuWeightText, setCpuWeightText] = react_default.useState("");
-    const [memoryHighText, setMemoryHighText] = react_default.useState("");
-    const [oomGroupOn, setOomGroupOn] = react_default.useState(false);
-    const [pidsText, setPidsText] = react_default.useState("");
-    const [ioWeightText, setIoWeightText] = react_default.useState("");
-    const isLxc = container.runtime === "lxc";
-    const base = `/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}`;
-    function applyResourceState(data) {
-      if (!data) return;
-      const live = data.resources || {};
-      const settings = data.settings || {};
-      setAutostartOn(settings.autostart === true || data.autostart === true);
-      const memLimit = live.memoryMax && live.memoryMax !== "max" ? live.memoryMax : settings.memoryMax || "";
-      setMemoryText(memLimit ? formatBytesShort2(memLimit) || String(memLimit) : "");
-      const swapLimit = live.swapMax && live.swapMax !== "max" ? live.swapMax : settings.swapMax || "";
-      setSwapText(swapLimit ? formatBytesShort2(swapLimit) || String(swapLimit) : "");
-      setCoresText(cpusetCount(live.cpusetCpus || settings.cores || ""));
-      setHostnameText(settings.hostname || "");
-      setStartOrderText(settings.startOrder || "");
-      setStartDelayText(settings.startDelay || "");
-      setInitCmdText(settings.initCmd || "");
-      setCapDropText(settings.capDrop || "");
-      setCpuQuotaText(cpuQuotaFromMax(live.cpuMax || settings.cpuMax || ""));
-      const weight = live.cpuWeight || settings.cpuWeight || "";
-      setCpuWeightText(weight && weight !== "100" ? weight : "");
-      const high = live.memoryHigh && live.memoryHigh !== "max" ? live.memoryHigh : settings.memoryHigh || "";
-      setMemoryHighText(high ? formatBytesShort2(high) || String(high) : "");
-      setOomGroupOn((live.oomGroup || settings.oomGroup || "") === "1" || settings.oomGroup === true);
-      const pids = live.pidsMax && live.pidsMax !== "max" ? live.pidsMax : settings.pidsMax || "";
-      setPidsText(pids || "");
-      setIoWeightText(ioWeightValue(live.ioWeight || settings.ioWeight || ""));
-      setLiveInfo({
-        cpuset: live.cpusetCpus || "",
-        effective: live.cpusetEffective || "",
-        cpuMax: live.cpuMax || "",
-        cpuWeight: live.cpuWeight || "",
-        memoryMax: live.memoryMax || "",
-        memoryCurrent: live.memoryCurrent || "",
-        memoryHigh: live.memoryHigh || "",
-        memoryPeak: live.memoryPeak || "",
-        oomGroup: live.oomGroup || "",
-        swapMax: live.swapMax || "",
-        swapCurrent: live.swapCurrent || "",
-        pidsMax: live.pidsMax || "",
-        pidsCurrent: live.pidsCurrent || "",
-        ioWeight: live.ioWeight || ""
-      });
-    }
-    react_default.useEffect(() => {
-      if (!isLxc) return;
-      let alive = true;
-      jget(base + "/network").then((data) => {
-        if (!alive) return;
-        const nics = Array.isArray(data.nics) ? data.nics : [];
-        setNicText(JSON.stringify(nics, null, 2));
-        const nic = nics[0];
-        if (nic) {
-          applyNicToForm(nic);
-        }
-        const exotic = nics.length > 1 || nics.some((item) => item && (item.type === "macvlan" || item.mtu != null));
-        if (exotic) setNicRawMode(true);
-      }).catch((e) => {
-        if (alive) setError(e.message);
-      });
-      jget(base).then((data) => {
-        if (!alive || !data) return;
-        applyResourceState(data);
-      }).catch(() => {
-      });
-      return () => {
-        alive = false;
-      };
-    }, [container.nodeId, container.name, isLxc]);
-    if (!isLxc) {
-      return h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "Podman 容器配置"),
-        h("div", { "data-cm-dim": "" }, "Podman 的容器配置用「概览 → 展开原始数据」看。要改端口/网络归属，目前只能重建容器（第一版不提供一键重建）。")
-      );
-    }
-    function applyNicToForm(nic) {
-      if (!nic) return;
-      setNicLink(nic.link || "lxcbr0");
-      setNicMac(nic.hwaddr || "");
-      setNicMacAuto(false);
-      setNicHadMac(Boolean(nic.hwaddr));
-      if (nic.ipv4 && nic.ipv4.address) {
-        setNicIpMode("static");
-        setNicIp(nic.ipv4.address);
-        setNicGw(nic.ipv4.gateway || "");
-      } else {
-        setNicIpMode("dhcp");
-        setNicIp("");
-        setNicGw("");
-      }
-      if (nic.ipv6 && nic.ipv6.address) {
-        setNic6Mode("static");
-        setNic6Ip(nic.ipv6.address);
-        setNic6Gw(nic.ipv6.gateway || "");
-      } else {
-        setNic6Mode("off");
-        setNic6Ip("");
-        setNic6Gw("");
-      }
-    }
-    function nicsFromForm() {
-      const nic = { type: "veth", link: nicLink };
-      if (nicMac.trim()) {
-        nic.hwaddr = nicMac.trim();
-        if (nicMacAuto) nic.hwaddrAuto = true;
-      }
-      if (nicIpMode === "static") {
-        nic.ipv4 = { address: nicIp.trim() };
-        if (nicGw.trim()) nic.ipv4.gateway = nicGw.trim();
-      }
-      if (nic6Mode === "static") {
-        nic.ipv6 = { address: nic6Ip.trim() };
-        if (nic6Gw.trim()) nic.ipv6.gateway = nic6Gw.trim();
-      }
-      return [nic];
-    }
-    async function save() {
-      let nics;
-      if (nicRawMode) {
-        try {
-          nics = JSON.parse(nicText);
-        } catch {
-          setToast({ bad: true, text: "JSON 解析失败。" });
-          return;
-        }
-      } else {
-        if (nicIpMode === "static" && !nicIp.trim()) {
-          setToast({ bad: true, text: "静态 IPv4 要给地址（带前缀，例如 10.0.3.230/24）。" });
-          return;
-        }
-        if (nic6Mode === "static" && !nic6Ip.trim()) {
-          setToast({ bad: true, text: "静态 IPv6 要给地址（带前缀，例如 2408:8207::5/64）。" });
-          return;
-        }
-        if (nicMac.trim() && !MAC_RE.test(nicMac.trim())) {
-          setToast({ bad: true, text: "MAC 格式不对：要 6 组两位十六进制，例如 00:16:3e:8a:1c:44。" });
-          return;
-        }
-        nics = nicsFromForm();
-      }
-      if (!Array.isArray(nics) || nics.length === 0) {
-        setToast({ bad: true, text: "至少要有一块网卡。" });
-        return;
-      }
-      setBusy(true);
-      try {
-        const result = await jpost(`/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}/network`, { nics, restart: true });
-        setToast(result && result.status === "pending" ? "已挂起，去下面「待确认」点确认；确认后会重启容器。" : "已保存。" + macSwapText(result && result.swaps));
-      } catch (e) {
-        setToast({ bad: true, text: e.message });
-      } finally {
-        setBusy(false);
-      }
-    }
-    function describeSave(result, liveText) {
-      const parts = [liveText];
-      if (result && result.hostnameLive === false) {
-        parts.push("运行中的主机名没改成功（容器里可能没有 hostname 命令），重启后按 config 生效");
-      }
-      const need = Array.isArray(result && result.restartRequired) ? result.restartRequired : [];
-      if (need.length > 0) parts.push(need.join(" / ") + " 要重启容器才生效");
-      return parts.join("；");
-    }
-    async function saveBasics() {
-      setSettingsBusy(true);
-      setSettingsToast(null);
-      try {
-        const result = await jpost(base + "/resources", {
-          hostname: hostnameText.trim(),
-          autostart: autostartOn,
-          startOrder: startOrderText.trim(),
-          startDelay: startDelayText.trim(),
-          initCmd: initCmdText.trim(),
-          capDrop: capDropText.trim()
-        });
-        setSettingsToast({ text: describeSave(result, result && result.live ? "已保存并生效" : "已写进 config") });
-        const fresh = await jget(base).catch(() => null);
-        if (fresh) applyResourceState(fresh);
-      } catch (e) {
-        setSettingsToast({ bad: true, text: e && e.message ? e.message : String(e) });
-      } finally {
-        setSettingsBusy(false);
-      }
-    }
-    async function saveResources() {
-      setResourceBusy(true);
-      setResourceToast(null);
-      try {
-        const result = await jpost(base + "/resources", {
-          cores: coresText.trim(),
-          cpuQuota: cpuQuotaText.trim(),
-          cpuWeight: cpuWeightText.trim(),
-          memory: memoryText.trim(),
-          memoryHigh: memoryHighText.trim(),
-          swap: swapText.trim(),
-          oomGroup: oomGroupOn,
-          pids: pidsText.trim(),
-          ioWeight: ioWeightText.trim()
-        });
-        setResourceToast({
-          text: describeSave(result, result && result.live ? "已立即生效：cgroup 改了，config 也写好了（下次开机还是这个值）" : "已写进 config。容器没在运行，下次启动生效")
-        });
-        const fresh = await jget(base).catch(() => null);
-        if (fresh) applyResourceState(fresh);
-      } catch (e) {
-        setResourceToast({ bad: true, text: e && e.message ? e.message : String(e) });
-      } finally {
-        setResourceBusy(false);
-      }
-    }
-    const linkChoices = bridgeList.length > 0 ? bridgeList : [{ name: "lxcbr0" }];
-    function toggleRawMode() {
-      if (!nicRawMode) {
-        setNicText(JSON.stringify(nicsFromForm(), null, 2));
-        setNicRawMode(true);
-        return;
-      }
-      let parsed;
-      try {
-        parsed = JSON.parse(nicText);
-      } catch (e) {
-        setToast({ bad: true, text: "JSON 解析失败，先改好再收起来：" + (e && e.message ? e.message : e) });
-        return;
-      }
-      const first = Array.isArray(parsed) ? parsed[0] : null;
-      if (!first || typeof first !== "object") {
-        setToast({ bad: true, text: "JSON 得是一个非空数组，第一项是网卡对象。" });
-        return;
-      }
-      const mac = String(first.hwaddr || "").trim();
-      if (mac && !MAC_RE.test(mac)) {
-        setToast({ bad: true, text: "JSON 里的 hwaddr 格式不对：" + mac });
-        return;
-      }
-      applyNicToForm(first);
-      setNicRawMode(false);
-    }
-    const nicForm = h(
-      "fieldset",
-      {
-        "data-cm-form": "",
-        disabled: nicRawMode,
-        style: { border: "none", margin: 0, padding: 0, minWidth: 0, opacity: nicRawMode ? 0.45 : 1 }
-      },
-      sec("网络"),
-      field("网桥", h(
-        "select",
-        { "data-cm-select": "", value: nicLink, onChange: (e) => setNicLink(e.target.value) },
-        ...linkChoices.map((item) => h("option", { key: item.name, value: item.name }, item.name + (item.address ? "（" + item.address + "）" : "")))
-      )),
-      field("MAC 地址", h(
-        "div",
-        { style: { display: "flex", gap: "6px", alignItems: "center" } },
-        h("input", {
-          "data-cm-input": "",
-          value: nicMac,
-          placeholder: "00:16:3e:8a:1c:44",
-          spellCheck: false,
-          style: { flex: "1", minWidth: "0", fontFamily: "var(--cm-mono)", ...nicMac.trim() && !MAC_RE.test(nicMac.trim()) ? { borderColor: "var(--cm-danger)" } : {} },
-          onChange: (e) => {
-            setNicMac(e.target.value);
-            setNicMacAuto(false);
-          }
-        }),
-        h("button", {
-          "data-cm-btn": "",
-          type: "button",
-          onClick: () => {
-            setNicMac(randomMac());
-            setNicMacAuto(true);
-          }
-        }, "随机")
-      )),
-      !nicHadMac && !nicMac.trim() ? fieldWide("", h(
-        "div",
-        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-        "这台建的时候没写 hwaddr，MAC 由内核随机生成 —— 容器每重启一次就可能变。填上并保存就固定了。"
-      )) : null,
-      field("IPv4", h(
-        "select",
-        { "data-cm-select": "", value: nicIpMode, onChange: (e) => setNicIpMode(e.target.value) },
-        h("option", { value: "dhcp" }, "DHCP"),
-        h("option", { value: "static" }, "静态")
-      )),
-      nicIpMode === "static" ? field("IPv4 地址", h("input", { "data-cm-input": "", value: nicIp, placeholder: "10.0.3.230/24", onChange: (e) => setNicIp(e.target.value) })) : null,
-      nicIpMode === "static" ? field("IPv4 网关", h("input", { "data-cm-input": "", value: nicGw, placeholder: "10.0.3.1，可留空", onChange: (e) => setNicGw(e.target.value) })) : null,
-      field("IPv6", h(
-        "select",
-        { "data-cm-select": "", value: nic6Mode, onChange: (e) => setNic6Mode(e.target.value) },
-        h("option", { value: "off" }, "关闭"),
-        h("option", { value: "dhcp" }, "DHCPv6"),
-        h("option", { value: "static" }, "静态")
-      )),
-      nic6Mode === "dhcp" ? fieldWide("", h(
-        "div",
-        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-        "DHCPv6 靠容器里的客户端与宿主的 RA / DHCPv6 服务拿地址，插件不写死配置。"
-      )) : null,
-      nic6Mode === "static" ? field("IPv6 地址", h("input", { "data-cm-input": "", value: nic6Ip, placeholder: "2408:8207::5/64", onChange: (e) => setNic6Ip(e.target.value) })) : null,
-      nic6Mode === "static" ? field("IPv6 网关", h("input", { "data-cm-input": "", value: nic6Gw, placeholder: "fe80::1，可留空", onChange: (e) => setNic6Gw(e.target.value) })) : null,
-      sec("高级"),
-      fieldWide("", h(
-        "div",
-        { style: { display: "flex", gap: "8px", alignItems: "center" } },
-        h(
-          "button",
-          { "data-cm-btn": "", type: "button", onClick: toggleRawMode },
-          nicRawMode ? "收起原始 JSON" : "直接编辑原始 JSON"
-        ),
-        h(
-          "span",
-          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-          nicRawMode ? "当前以原始 JSON 为准，上面的字段不参与保存。" : "多网卡、macvlan、mtu 这些只能在这里改；切换时会把表单里的值带过去。"
-        )
-      )),
-      nicRawMode ? fieldWide("网卡数组（JSON）", h("textarea", {
-        "data-cm-input": "",
-        style: { width: "100%", minHeight: "180px", fontFamily: "var(--cm-mono)", fontSize: "var(--cm-f-sm)", whiteSpace: "pre" },
-        value: nicText,
-        onChange: (event) => setNicText(event.target.value)
-      })) : null
-    );
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "网络与地址"),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginBottom: "8px" } },
-          "保存后先挂起，确认时写进 /var/lib/lxc/<名字>/config（自动备份）并重启容器生效。"
-        ),
-        error ? h("div", { "data-cm-warn": "" }, error) : null,
-        nicForm,
-        h(
-          "div",
-          { "data-cm-actions": "" },
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: save }, busy ? "保存中…" : "保存（会挂起）")
-        ),
-        toast ? h("div", { "data-cm-toast": "", ...toast.bad ? { "data-bad": "" } : {} }, toast.text) : null
-      ),
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "基本与安全"),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginBottom: "8px" } },
-          "写进 /var/lib/lxc/<名字>/config（写前自动备份）。主机名会顺手在运行中的容器里也改掉；",
-          "capabilities、init 命令、启动顺序是启动那一刻才读的，改完要重启容器。"
-        ),
-        h(
-          "div",
-          { "data-cm-form": "" },
-          field("主机名", h("input", {
-            "data-cm-input": "",
-            value: hostnameText,
-            placeholder: "留空 = 用容器名",
-            onChange: (e) => setHostnameText(e.target.value)
-          })),
-          field("开机自启", h(
-            "select",
-            { "data-cm-select": "", value: autostartOn ? "1" : "0", onChange: (e) => setAutostartOn(e.target.value === "1") },
-            h("option", { value: "0" }, "不开"),
-            h("option", { value: "1" }, "开")
-          )),
-          field("启动顺序", h("input", {
-            "data-cm-input": "",
-            type: "number",
-            min: "0",
-            value: startOrderText,
-            placeholder: "越大越后启动，留空 = 默认",
-            onChange: (e) => setStartOrderText(e.target.value)
-          })),
-          field("启动延迟（秒）", h("input", {
-            "data-cm-input": "",
-            type: "number",
-            min: "0",
-            value: startDelayText,
-            placeholder: "等几秒再起，留空 = 0",
-            onChange: (e) => setStartDelayText(e.target.value)
-          }))
-        ),
-        h(
-          "div",
-          { "data-cm-form": "", style: { marginTop: "8px" } },
-          fieldWide("init 命令", h("input", {
-            "data-cm-input": "",
-            value: initCmdText,
-            placeholder: "留空 = 发行版默认 init（例如 /sbin/init；填 /bin/sh 就是直接进 shell）",
-            onChange: (e) => setInitCmdText(e.target.value)
-          })),
-          fieldWide("丢弃的 capabilities", h("input", {
-            "data-cm-input": "",
-            value: capDropText,
-            placeholder: "空格分隔，例如 sys_module mac_admin mac_override；留空 = 不丢弃",
-            onChange: (e) => setCapDropText(e.target.value)
-          }))
-        ),
-        h(
-          "div",
-          { "data-cm-actions": "" },
-          h("div", { "data-cm-grow": "" }),
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: settingsBusy, onClick: saveBasics }, settingsBusy ? "提交中…" : "保存")
-        ),
-        settingsToast ? h("div", { ...settingsToast.bad ? { "data-cm-warn": "" } : { "data-cm-dim": "" }, style: { marginTop: "6px" } }, settingsToast.text) : null
-      ),
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "资源（CPU / 内存 / 进程 / IO）"),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { marginBottom: "8px" } },
-          "点「立即生效」就写进 cgroup，容器在跑也不用重启；同一份值会写回 config，下次开机照旧。留空 = 不限（权重留空 = 内核默认 100）。"
-        ),
-        h(
-          "div",
-          { "data-cm-form": "" },
-          field("CPU 绑核", h("input", {
-            "data-cm-input": "",
-            type: "number",
-            min: "1",
-            value: coresText,
-            placeholder: "核心数，例如 4，留空 = 不绑核",
-            onChange: (e) => setCoresText(e.target.value)
-          })),
-          field("CPU 配额（核）", h("input", {
-            "data-cm-input": "",
-            type: "number",
-            min: "0",
-            step: "0.1",
-            value: cpuQuotaText,
-            placeholder: "1.5 = 一个半核，留空 = 不限",
-            onChange: (e) => setCpuQuotaText(e.target.value)
-          })),
-          field("CPU 权重", h("input", {
-            "data-cm-input": "",
-            type: "number",
-            min: "1",
-            max: "10000",
-            value: cpuWeightText,
-            placeholder: "1..10000，默认 100",
-            onChange: (e) => setCpuWeightText(e.target.value)
-          })),
-          field("内存上限", h("input", { "data-cm-input": "", value: memoryText, placeholder: "512m，留空 = 不限", onChange: (e) => setMemoryText(e.target.value) })),
-          field("内存软限", h("input", { "data-cm-input": "", value: memoryHighText, placeholder: "超过先回收、不直接 OOM，留空 = 不限", onChange: (e) => setMemoryHighText(e.target.value) })),
-          field("swap 上限", h("input", { "data-cm-input": "", value: swapText, placeholder: "512m，留空 = 不限", onChange: (e) => setSwapText(e.target.value) })),
-          field("PID 上限", h("input", { "data-cm-input": "", value: pidsText, placeholder: "例如 512，留空 = 不限", onChange: (e) => setPidsText(e.target.value) })),
-          field("IO 权重", h("input", {
-            "data-cm-input": "",
-            type: "number",
-            min: "1",
-            max: "10000",
-            value: ioWeightText,
-            placeholder: "1..10000，默认 100",
-            onChange: (e) => setIoWeightText(e.target.value)
-          }))
-        ),
-        h(
-          "div",
-          { "data-cm-form": "", style: { marginTop: "8px" } },
-          field("内存耗尽时", h(
-            "select",
-            { "data-cm-select": "", value: oomGroupOn ? "1" : "0", onChange: (e) => setOomGroupOn(e.target.value === "1") },
-            h("option", { value: "0" }, "只杀一个进程"),
-            h("option", { value: "1" }, "整组一起终止（oom.group）")
-          ))
-        ),
-        h(
-          "div",
-          { "data-cm-actions": "" },
-          h("div", { "data-cm-grow": "" }),
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: resourceBusy, onClick: saveResources }, resourceBusy ? "应用中…" : "立即生效")
-        ),
-        liveInfo ? h(
-          "div",
-          { "data-cm-dim": "", "data-cm-mono": "", style: { marginTop: "6px", fontSize: "var(--cm-f-xs)", lineHeight: "1.7" } },
-          "cgroup 实时值：cpuset=" + (liveInfo.cpuset || "不限") + "，cpu.max=" + (cpuQuotaFromMax(liveInfo.cpuMax) ? cpuQuotaFromMax(liveInfo.cpuMax) + " 核" : "不限") + "，cpu.weight=" + (liveInfo.cpuWeight || "—") + "，memory.max=" + (liveInfo.memoryMax === "max" ? "不限" : humanBytes2(liveInfo.memoryMax) || "—") + (liveInfo.memoryCurrent ? "（已用 " + humanBytes2(liveInfo.memoryCurrent) + "）" : "") + "，swap.max=" + (liveInfo.swapMax === "max" ? "不限" : humanBytes2(liveInfo.swapMax) || "—") + "，pids=" + (liveInfo.pidsCurrent || "—") + "/" + (liveInfo.pidsMax === "max" ? "不限" : liveInfo.pidsMax || "—") + "，io.weight=" + (ioWeightValue(liveInfo.ioWeight) || "—")
-        ) : null,
-        resourceToast ? h("div", { ...resourceToast.bad ? { "data-cm-warn": "" } : { "data-cm-dim": "" }, style: { marginTop: "6px" } }, resourceToast.text) : null
-      )
-    );
-  }
-  function CreateContainerForm({ nodes, networks, bridges, defaultNodeId, draft, busy, onCreated }) {
-    const d = draft || {};
-    const [nodeId, setNodeId] = react_default.useState(d.nodeId || defaultNodeId || (nodes[0] ? nodes[0].id : ""));
-    const node = nodes.find((item) => item.id === nodeId) || nodes[0] || null;
-    const isLxc = Boolean(node && node.kind === "lxc");
-    const [name, setName] = react_default.useState(d.name || "");
-    const [image, setImage] = react_default.useState(d.image || "docker.io/library/alpine:latest");
-    const [network, setNetwork] = react_default.useState(d.network || "");
-    const [portsText, setPortsText] = react_default.useState(d.portsText || "");
-    const [envText, setEnvText] = react_default.useState(d.envText || "");
-    const [volumesText, setVolumesText] = react_default.useState(d.volumesText || "");
-    const [commandText, setCommandText] = react_default.useState(d.commandText || "");
-    const [restart, setRestart] = react_default.useState(d.restart || "no");
-    const [memory, setMemory] = react_default.useState(d.memory || "");
-    const [cpus, setCpus] = react_default.useState(d.cpus || "");
-    const [lxcCores, setLxcCores] = react_default.useState(d.cores || "");
-    const [lxcSwap, setLxcSwap] = react_default.useState(d.swap || "");
-    const [distro, setDistro] = react_default.useState(d.distro || "alpine");
-    const [release, setRelease] = react_default.useState(d.release || "3.22");
-    const [arch, setArch] = react_default.useState(d.arch || "arm64");
-    const [manualDistro, setManualDistro] = react_default.useState(false);
-    const [manualRelease, setManualRelease] = react_default.useState(false);
-    const bridgeList = Array.isArray(bridges) ? bridges : [];
-    const hasNatBridge = bridgeList.some((item) => item.name === "lxcbr0");
-    const defaultBridge = "lxcbr0";
-    const [lxcNet, setLxcNet] = react_default.useState(d.lxcNet || defaultBridge);
-    const [ipMode, setIpMode] = react_default.useState(d.ipMode || "dhcp");
-    const [diskSize, setDiskSize] = react_default.useState(d.diskSize || "8G");
-    const [backend, setBackend] = react_default.useState(d.backend || "loop");
-    const [dataDisks, setDataDisks] = react_default.useState(Array.isArray(d.dataDisks) ? d.dataDisks : []);
-    const [ipAddress, setIpAddress] = react_default.useState(d.ipAddress || "");
-    const [ipGateway, setIpGateway] = react_default.useState(d.ipGateway || "");
-    const [ip6Mode, setIp6Mode] = react_default.useState(d.ip6Mode || "off");
-    const [ip6Address, setIp6Address] = react_default.useState(d.ip6Address || "");
-    const [ip6Gateway, setIp6Gateway] = react_default.useState(d.ip6Gateway || "");
-    const [lxcMac, setLxcMac] = react_default.useState(d.lxcMac || randomMac());
-    const [lxcMacAuto, setLxcMacAuto] = react_default.useState(!d.lxcMac);
-    const [start, setStart] = react_default.useState(d.start !== false);
-    const [autostart, setAutostart] = react_default.useState(d.autostart === true);
-    const [images, setImages] = react_default.useState([]);
-    const [suggestions, setSuggestions] = react_default.useState([]);
-    const [error, setError] = react_default.useState(null);
-    const [working, setWorking] = react_default.useState(false);
-    const [stage, setStage] = react_default.useState("");
-    const nodeKey = node ? node.id : "";
-    react_default.useEffect(() => {
-      if (!nodeKey) return;
-      jget("/images?node=" + encodeURIComponent(nodeKey)).then((data) => setImages(Array.isArray(data) ? data : data && Array.isArray(data.images) ? data.images : [])).catch(() => setImages([]));
-      jget("/lxc/templates").then((data) => setSuggestions(data && Array.isArray(data.suggestions) ? data.suggestions : [])).catch(() => setSuggestions([]));
-    }, [nodeKey]);
-    const releasesFor = (current) => {
-      const found = suggestions.find((item) => item.distro === current);
-      return found && Array.isArray(found.releases) ? found.releases : [];
-    };
-    const optionsWith = (current, list) => {
-      const all = Array.isArray(list) ? list.slice() : [];
-      if (current && !all.includes(current)) all.unshift(current);
-      return all;
-    };
-    const patchDisk = (index, patch) => setDataDisks((list) => list.map((item, at) => at === index ? { ...item, ...patch } : item));
-    function pickDistro(next) {
-      setDistro(next);
-      const releases = releasesFor(next);
-      if (releases.length > 0) setRelease(releases[0]);
-    }
-    async function submit() {
-      if (!node) {
-        setError("没有可用节点。");
-        return;
-      }
-      setWorking(true);
-      setError(null);
-      setStage(isLxc ? "下载 rootfs 并创建…（可能要几分钟）" : "拉镜像并创建…");
-      try {
-        let body;
-        if (isLxc) {
-          body = {
-            node: node.id,
-            name: name.trim(),
-            distro: distro.trim(),
-            release: release.trim(),
-            arch,
-            start,
-            autostart,
-            backend,
-            ...backend === "loop" ? { diskSize: diskSize.trim() || "8G" } : {},
-            ...dataDisks.filter((item) => String(item.mount || "").trim()).length > 0 ? {
-              dataDisks: dataDisks.filter((item) => String(item.mount || "").trim()).map((item) => ({
-                size: String(item.size || "").trim() || "8G",
-                mount: String(item.mount || "").trim()
-              }))
-            } : {},
-            ...memory.trim() ? { memoryMax: memory.trim() } : {},
-            ...lxcSwap.trim() ? { swapMax: lxcSwap.trim() } : {},
-            ...lxcCores.trim() ? { cores: lxcCores.trim() } : {},
-            ...lxcNet === "none" ? { network: "none" } : {
-              network: {
-                type: "veth",
-                link: lxcNet,
-                hwaddr: lxcMac.trim() || void 0,
-                hwaddrAuto: lxcMacAuto,
-                ipv4: ipMode === "static" ? { mode: "static", address: ipAddress.trim(), gateway: ipGateway.trim() } : { mode: "dhcp" },
-                ipv6: ip6Mode === "static" ? { mode: "static", address: ip6Address.trim(), gateway: ip6Gateway.trim() } : { mode: ip6Mode }
-              }
-            }
-          };
-        } else {
-          body = {
-            node: node.id,
-            image: image.trim(),
-            ...name.trim() ? { name: name.trim() } : {},
-            ...network ? { network } : {},
-            ...portsText.trim() ? { ports: parsePortLines(portsText) } : {},
-            ...envText.trim() ? { env: parseEnvLines(envText) } : {},
-            ...volumesText.trim() ? { volumes: parseVolumeLines(volumesText) } : {},
-            ...commandText.trim() ? { command: commandText.trim().split(/\s+/) } : {},
-            ...restart !== "no" ? { restart } : {},
-            ...memory.trim() ? { memory: memory.trim() } : {},
-            ...cpus.trim() ? { cpus: cpus.trim() } : {}
-          };
-        }
-        const data = await jpost("/containers", body);
-        onCreated(data);
-      } catch (e) {
-        setError(e && e.message ? e.message : String(e));
-      } finally {
-        setWorking(false);
-        setStage("");
-      }
-    }
-    const nodeOptions = nodes.map((item) => h("option", { key: item.id, value: item.id }, item.label + "（" + item.kind + "）"));
-    const nodeSelect = h(
-      "div",
-      { "data-cm-form": "" },
-      field("节点", h("select", { "data-cm-select": "", value: nodeId, onChange: (e) => setNodeId(e.target.value) }, ...nodeOptions))
-    );
-    const podmanFields = h(
-      "div",
-      { "data-cm-form": "" },
-      h("datalist", { id: "cm-image-list" }, ...images.map((item) => h("option", { key: item.reference, value: item.reference }))),
-      sec("基本信息"),
-      field("镜像", h("input", { "data-cm-input": "", value: image, list: "cm-image-list", spellCheck: false, onChange: (e) => setImage(e.target.value) })),
-      field("名字（可选）", h("input", { "data-cm-input": "", value: name, placeholder: "留空用随机名", onChange: (e) => setName(e.target.value) })),
-      field("网络", h(
-        "select",
-        { "data-cm-select": "", value: network, onChange: (e) => setNetwork(e.target.value) },
-        h("option", { value: "" }, "podman（默认）"),
-        ...networks.filter((item) => !node || item.nodeId === node.id).map((item) => h("option", { key: item.nodeId + "/" + item.name, value: item.name }, item.name + (item.subnet ? " · " + item.subnet : "")))
-      )),
-      field("重启策略", h(
-        "select",
-        { "data-cm-select": "", value: restart, onChange: (e) => setRestart(e.target.value) },
-        ...["no", "on-failure", "always", "unless-stopped"].map((value) => h("option", { key: value, value }, value))
-      )),
-      sec("资源"),
-      field("内存上限", h("input", { "data-cm-input": "", value: memory, placeholder: "256m / 1g，留空不限", onChange: (e) => setMemory(e.target.value) })),
-      field("CPU 上限", h("input", { "data-cm-input": "", value: cpus, placeholder: "1.5，留空不限", onChange: (e) => setCpus(e.target.value) })),
-      sec("端口与挂载"),
-      fieldWide("端口（一行一条）", linesBox(portsText, setPortsText, "8080:80\n8443:443/udp")),
-      fieldWide("环境变量（一行一条）", linesBox(envText, setEnvText, "TZ=Asia/Shanghai\nLANG=C.UTF-8")),
-      fieldWide("挂载（一行一条）", linesBox(volumesText, setVolumesText, "/srv/data:/data\n/home/x:/x:ro")),
-      fieldWide("启动命令（可选）", h("input", { "data-cm-input": "", value: commandText, placeholder: "留空用镜像自带的", spellCheck: false, onChange: (e) => setCommandText(e.target.value) }))
-    );
-    const CUSTOM = "__custom__";
-    const distroChoices = optionsWith(distro, suggestions.map((item) => item.distro));
-    const releaseChoices = optionsWith(release, releasesFor(distro));
-    const manualRow = (value, onInput, back) => h(
-      "div",
-      { style: { display: "flex", gap: "6px", alignItems: "center" } },
-      h("input", { "data-cm-input": "", value, style: { flex: "1", minWidth: "0" }, onChange: (e) => onInput(e.target.value.trim()) }),
-      h("button", { "data-cm-btn": "", onClick: back }, "候选")
-    );
-    const lxcFields = h(
-      "div",
-      { "data-cm-form": "" },
-      sec("基本信息"),
-      field("名字", h("input", { "data-cm-input": "", value: name, placeholder: "例如 web-01", onChange: (e) => setName(e.target.value) })),
-      field("发行版", manualDistro ? manualRow(distro, pickDistro, () => setManualDistro(false)) : h(
-        "select",
-        {
-          "data-cm-select": "",
-          value: distro,
-          onChange: (e) => {
-            const next = e.target.value;
-            if (next === CUSTOM) {
-              setManualDistro(true);
-              return;
-            }
-            pickDistro(next);
-          }
-        },
-        ...distroChoices.map((value) => h("option", { key: value, value }, value)),
-        h("option", { key: CUSTOM, value: CUSTOM }, "其他（手填）")
-      )),
-      field("版本", manualRelease ? manualRow(release, setRelease, () => setManualRelease(false)) : h(
-        "select",
-        {
-          "data-cm-select": "",
-          value: release,
-          onChange: (e) => {
-            const next = e.target.value;
-            if (next === CUSTOM) {
-              setManualRelease(true);
-              return;
-            }
-            setRelease(next);
-          }
-        },
-        ...releaseChoices.map((value) => h("option", { key: value, value }, value)),
-        h("option", { key: CUSTOM, value: CUSTOM }, "其他（手填）")
-      )),
-      field("架构", h(
-        "select",
-        { "data-cm-select": "", value: arch, onChange: (e) => setArch(e.target.value) },
-        ...["arm64", "amd64"].map((value) => h("option", { key: value, value }, value))
-      )),
-      sec("网络"),
-      field("网桥", h(
-        "select",
-        { "data-cm-select": "", value: lxcNet, onChange: (e) => setLxcNet(e.target.value) },
-        ...hasNatBridge ? bridgeList.filter((item) => item.name === "lxcbr0").map((item) => h(
-          "option",
-          { key: item.name, value: item.name },
-          item.name + (item.address ? "（" + item.address + "）" : "")
-        )) : [h("option", { key: "lxcbr0", value: "lxcbr0" }, "lxcbr0")],
-        ...bridgeList.filter((item) => item.name !== "lxcbr0").map((item) => h(
-          "option",
-          { key: item.name, value: item.name },
-          item.name + (item.address ? "（" + item.address + "）" : "")
-        )),
-        h("option", { key: "none", value: "none" }, "不接网络")
-      )),
-      bridgeList.length > 0 && lxcNet !== "lxcbr0" && lxcNet !== "none" ? fieldWide("", h(
-        "div",
-        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-        "挂 " + lxcNet + " 意味着容器直接进这个网段，和宿主同级；要 DHCP 才拿得到地址。"
-      )) : null,
-      lxcNet === "none" ? null : fieldWide("MAC 地址", h(
-        "div",
-        { style: { display: "flex", gap: "8px", alignItems: "center" } },
-        h("input", {
-          "data-cm-input": "",
-          value: lxcMac,
-          spellCheck: false,
-          style: { flex: "0 0 200px", fontFamily: "var(--cm-mono)", ...MAC_RE.test(lxcMac.trim()) ? {} : { borderColor: "var(--cm-danger)" } },
-          onChange: (e) => {
-            setLxcMac(e.target.value);
-            setLxcMacAuto(false);
-          }
-        }),
-        h("button", {
-          "data-cm-btn": "",
-          type: "button",
-          onClick: () => {
-            setLxcMac(randomMac());
-            setLxcMacAuto(true);
-          }
-        }, "随机换一个"),
-        h(
-          "span",
-          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-          MAC_RE.test(lxcMac.trim()) ? lxcMacAuto ? "写死进 lxc.net.0.hwaddr —— 容器里 ip link 看到的永远是这一个。撞了会自动换一个。" : "写死进 lxc.net.0.hwaddr —— 你指定的值，撞了会被拦下来，不会偷偷换掉。" : "格式不对：要 6 组两位十六进制，例如 00:16:3e:8a:1c:44。"
-        )
-      )),
-      // 不接网络就没有网卡，地址几栏一起藏掉（用 null，别留空 div 占位）。
-      lxcNet === "none" ? null : field("IPv4", h(
-        "select",
-        { "data-cm-select": "", value: ipMode, onChange: (e) => setIpMode(e.target.value) },
-        h("option", { value: "dhcp" }, "DHCP"),
-        h("option", { value: "static" }, "静态")
-      )),
-      lxcNet !== "none" && ipMode === "static" ? field("IPv4 地址", h("input", { "data-cm-input": "", value: ipAddress, placeholder: "10.0.3.200/24", onChange: (e) => setIpAddress(e.target.value) })) : null,
-      lxcNet !== "none" && ipMode === "static" ? field("IPv4 网关", h("input", { "data-cm-input": "", value: ipGateway, placeholder: "10.0.3.1，可留空", onChange: (e) => setIpGateway(e.target.value) })) : null,
-      lxcNet === "none" ? null : field("IPv6", h(
-        "select",
-        { "data-cm-select": "", value: ip6Mode, onChange: (e) => setIp6Mode(e.target.value) },
-        h("option", { value: "off" }, "关闭"),
-        h("option", { value: "dhcp" }, "DHCPv6"),
-        h("option", { value: "static" }, "静态")
-      )),
-      lxcNet !== "none" && ip6Mode === "dhcp" ? fieldWide("", h(
-        "div",
-        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
-        "DHCPv6 不在 LXC 配置里写死地址，靠容器内的客户端去拿 —— 宿主那边得有 RA 或 DHCPv6 服务，否则拿不到。"
-      )) : null,
-      lxcNet !== "none" && ip6Mode === "static" ? field("IPv6 地址", h("input", { "data-cm-input": "", value: ip6Address, placeholder: "2408:8207::5/64", onChange: (e) => setIp6Address(e.target.value) })) : null,
-      lxcNet !== "none" && ip6Mode === "static" ? field("IPv6 网关", h("input", { "data-cm-input": "", value: ip6Gateway, placeholder: "fe80::1，可留空", onChange: (e) => setIp6Gateway(e.target.value) })) : null,
-      sec("资源"),
-      field("内存上限", h("input", { "data-cm-input": "", value: memory, placeholder: "256m，留空不限", onChange: (e) => setMemory(e.target.value) })),
-      field("swap 上限", h("input", { "data-cm-input": "", value: lxcSwap, placeholder: "512m，留空不限", onChange: (e) => setLxcSwap(e.target.value) })),
-      field("CPU 核心数", h("input", { "data-cm-input": "", type: "number", min: "1", value: lxcCores, placeholder: "例如 4，留空不绑核", onChange: (e) => setLxcCores(e.target.value) })),
-      field("rootfs 后端", h(
-        "select",
-        {
-          "data-cm-select": "",
-          value: backend,
-          onChange: (e) => setBackend(e.target.value)
-        },
-        h("option", { value: "loop" }, "loop（一块虚拟磁盘，可限大小）"),
-        h("option", { value: "dir" }, "dir（宿主上的目录，不占 loop 设备）")
-      )),
-      backend === "loop" ? field("磁盘大小", h("input", { "data-cm-input": "", value: diskSize, placeholder: "8G", onChange: (e) => setDiskSize(e.target.value) })) : field("磁盘大小", h("span", { "data-cm-dim": "" }, "dir 后端没有磁盘大小，rootfs 直接长在宿主文件系统上")),
-      sec("磁盘"),
-      fieldWide("额外数据盘", h(
-        "div",
-        null,
-        ...dataDisks.map((disk, index) => h(
-          "div",
-          { key: "cm-disk-" + index, style: { display: "flex", gap: "6px", marginBottom: "4px" } },
-          h("input", { "data-cm-input": "", value: disk.size || "", placeholder: "20G", style: { width: "96px" }, onChange: (e) => patchDisk(index, { size: e.target.value }) }),
-          h("input", { "data-cm-input": "", value: disk.mount || "", placeholder: "容器内挂载点，例如 data", style: { flex: "1" }, onChange: (e) => patchDisk(index, { mount: e.target.value }) }),
-          h("button", { "data-cm-btn": "", type: "button", disabled: busy, onClick: () => setDataDisks((list) => list.filter((_, at) => at !== index)) }, "×")
-        )),
-        h("button", { "data-cm-btn": "", type: "button", disabled: busy, onClick: () => setDataDisks((list) => [...list, { size: "20G", mount: "data" + (list.length || "") }]) }, "＋ 加一块数据盘"),
-        h(
-          "div",
-          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)", marginTop: "4px" } },
-          backend === "loop" ? "rootfs 是 " + (name.trim() || "<名字>") + "-0.img，数据盘按 -1、-2 往下排；都落在 /opt/dsh-container/lxc/" + (name.trim() || "<名字>") + "/。" : "rootfs 是宿主上的目录 /var/lib/lxc/" + (name.trim() || "<名字>") + "/rootfs；数据盘仍然是 loop 镜像，落在 /opt/dsh-container/lxc/" + (name.trim() || "<名字>") + "/。"
-        )
-      ))
-    );
-    return h(
-      "div",
-      null,
-      h(
-        "div",
-        { "data-cm-card": "" },
-        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, isLxc ? "新建 LXC 容器" : "新建 Podman 容器"),
-        nodeSelect,
-        isLxc ? lxcFields : podmanFields,
-        isLxc ? h(
-          "div",
-          { "data-cm-actions": "" },
-          h(
-            "label",
-            { style: { display: "flex", gap: "6px", alignItems: "center", fontSize: "var(--cm-f-sm)" } },
-            h("input", { type: "checkbox", checked: start, onChange: (e) => setStart(e.target.checked) }),
-            "创建后启动"
-          ),
-          h(
-            "label",
-            { style: { display: "flex", gap: "6px", alignItems: "center", fontSize: "var(--cm-f-sm)" } },
-            h("input", { type: "checkbox", checked: autostart, onChange: (e) => setAutostart(e.target.checked) }),
-            "开机自启"
-          ),
-          h("div", { "data-cm-grow": "" }),
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: submit }, working ? stage || "创建中…" : "创建")
-        ) : h(
-          "div",
-          { "data-cm-actions": "" },
-          h("div", { "data-cm-grow": "" }),
-          h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: submit }, working ? stage || "创建中…" : "创建")
-        )
-      ),
-      error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
-      h(
-        "div",
-        { "data-cm-dim": "", style: { marginTop: "6px" } },
-        isLxc ? "LXC 要联网从 images.linuxcontainers.org 拉 rootfs，慢的话几分钟；rootless/权限问题会原样报错，不会假装成功。" : "rootless Podman 绑不了 1024 以下的宿主端口；镜像名写全一点（docker.io/library/...）拉取更稳。"
-      )
-    );
-  }
-  function NetworkCreateForm({ node, busy, onDone }) {
-    const [name, setName] = react_default.useState("cm-net");
-    const [driver, setDriver] = react_default.useState("bridge");
-    const [subnet, setSubnet] = react_default.useState("10.99.0.0/24");
-    const [gateway, setGateway] = react_default.useState("");
-    const [internal, setInternal] = react_default.useState(false);
-    const [error, setError] = react_default.useState(null);
-    const [working, setWorking] = react_default.useState(false);
-    async function submit() {
-      setWorking(true);
-      try {
-        const result = await jpost("/networks", {
-          node: node.id,
-          op: "create",
-          name,
-          driver,
-          ...subnet ? { subnet } : {},
-          ...gateway ? { gateway } : {},
-          ...internal ? { internal: true } : {}
-        });
-        setError(null);
-        onDone();
-        void result;
-      } catch (e) {
-        setError(e.message);
-      } finally {
-        setWorking(false);
-      }
-    }
-    return h(
-      "div",
-      { "data-cm-card": "" },
-      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "新建网络"),
-      h(
-        "div",
-        { "data-cm-form": "" },
-        field("名字", h("input", { "data-cm-input": "", value: name, onChange: (e) => setName(e.target.value) })),
-        field("驱动", h(
-          "select",
-          { "data-cm-select": "", value: driver, onChange: (e) => setDriver(e.target.value) },
-          ...["bridge", "macvlan", "ipvlan"].map((value) => h("option", { key: value, value }, value))
-        )),
-        field("子网", h("input", { "data-cm-input": "", value: subnet, onChange: (e) => setSubnet(e.target.value) })),
-        field("网关（可选）", h("input", { "data-cm-input": "", value: gateway, onChange: (e) => setGateway(e.target.value) }))
-      ),
-      h(
-        "div",
-        { "data-cm-actions": "" },
-        h(
-          "label",
-          { style: { display: "flex", gap: "6px", alignItems: "center", fontSize: "var(--cm-f-sm)" } },
-          h("input", { type: "checkbox", checked: internal, onChange: (e) => setInternal(e.target.checked) }),
-          "internal（无出站）"
-        ),
-        h("div", { "data-cm-grow": "" }),
-        h("button", { "data-cm-btn": "", "data-primary": "", disabled: working || busy, onClick: submit }, working ? "提交中…" : "创建（会挂起）")
-      ),
-      error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
-      h(
-        "div",
-        { "data-cm-dim": "", style: { marginTop: "6px" } },
-        "rootless Podman 建 macvlan/ipvlan 网络需要 CAP_NET_ADMIN（宿主上要有 root 通道）；驱动一般已在内核里。失败时错误会原样显示。"
-      )
-    );
-  }
-  function ContainerDiagnosePane({ nodeId, name, running }) {
-    const [state, setState] = react_default.useState(null);
-    const [error, setError] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [host, setHost] = react_default.useState("1.1.1.1");
-    const [port, setPort] = react_default.useState("443");
-    const run = react_default.useCallback(async () => {
-      setBusy(true);
-      setError("");
-      try {
-        const query = "/diagnose?node=" + encodeURIComponent(nodeId) + "&ref=" + encodeURIComponent(name) + "&host=" + encodeURIComponent(host) + "&port=" + encodeURIComponent(port);
-        setState(await jget(query));
-      } catch (err) {
-        setState(null);
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        setBusy(false);
-      }
-    }, [nodeId, name, host, port]);
-    react_default.useEffect(() => {
-      if (running) run();
-    }, [running, nodeId, name]);
-    if (!running) {
-      return h(
-        "div",
-        { "data-cm-card": "" },
-        h(
-          "div",
-          { "data-cm-hintbox": "" },
-          "容器没在运行。诊断要进容器里跑 ip / getent / nc，起它一下再来。"
-        )
-      );
-    }
-    const notes = state && Array.isArray(state.notes) ? state.notes : [];
-    const sections = state && Array.isArray(state.sections) ? state.sections : [];
-    return h(
-      "div",
-      { "data-cm-diag": "" },
-      h(
-        "div",
-        { "data-cm-fhead": "" },
-        h("span", { "data-cm-dim": "" }, "目标"),
-        h("input", {
-          "data-cm-input": "",
-          "data-cm-diaghost": "",
-          value: host,
-          onChange: (event) => setHost(event.target.value),
-          placeholder: "1.1.1.1"
-        }),
-        h("input", {
-          "data-cm-input": "",
-          "data-cm-diagport": "",
-          value: port,
-          onChange: (event) => setPort(event.target.value),
-          placeholder: "443"
-        }),
-        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: run }, busy ? "跑…" : "跑一遍")
-      ),
-      error ? h("div", { "data-cm-warn": "" }, error) : null,
-      notes.length ? h(
-        "div",
-        { "data-cm-dnotes": "" },
-        notes.map((note, index) => h("div", {
-          key: "note-" + index,
-          "data-cm-dnote": "",
-          "data-level": note.level
-        }, note.text))
-      ) : null,
-      sections.length ? h(
-        "div",
-        { "data-cm-dsecs": "" },
-        sections.map((section) => h(
-          "details",
-          {
-            key: section.id,
-            "data-cm-dsec": "",
-            open: section.id === "routes" || void 0
-          },
-          h("summary", {}, section.label),
-          h("pre", { "data-cm-dout": "" }, section.text || "（没有输出）")
-        ))
-      ) : busy ? h("div", { "data-cm-dim": "" }, "进容器跑诊断…") : h("div", { "data-cm-dim": "" }, "还没有结果。")
-    );
-  }
-  function ContainerFilesPane({ nodeId, name, nodeKind, running, onToast }) {
-    const lxc = nodeKind === "lxc";
-    const [path, setPath] = react_default.useState("/");
-    const [dir, setDir] = react_default.useState(null);
-    const [error, setError] = react_default.useState("");
-    const [busy, setBusy] = react_default.useState(false);
-    const [open, setOpen] = react_default.useState(null);
-    const [draft, setDraft] = react_default.useState("");
-    const [saving, setSaving] = react_default.useState(false);
-    const [newDir, setNewDir] = react_default.useState("");
-    const [removing, setRemoving] = react_default.useState("");
-    const [uploading, setUploading] = react_default.useState(false);
-    const query = "?node=" + encodeURIComponent(nodeId) + "&ref=" + encodeURIComponent(name);
-    const load = react_default.useCallback(async (target) => {
-      setBusy(true);
-      setError("");
-      try {
-        setDir(await jget("/files" + query + "&path=" + encodeURIComponent(target)));
-      } catch (err) {
-        setDir(null);
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        setBusy(false);
-      }
-    }, [query]);
-    react_default.useEffect(() => {
-      load("/");
-    }, [load]);
-    function goTo(target) {
-      setOpen(null);
-      setDraft("");
-      setPath(target);
-      load(target);
-    }
-    function join(dirPath, name2) {
-      return (dirPath === "/" ? "" : dirPath) + "/" + name2;
-    }
-    async function openEntry(entry) {
-      const target = join(path, entry.name);
-      if (entry.type === "dir") {
-        goTo(target);
-        return;
-      }
-      if (entry.size > FILE_VIEW_LIMIT) {
-        setError("这个文件 " + sizeText(entry.size) + "，超过 8MB，不在面板里打开。用「终端」看它。");
-        return;
-      }
-      setBusy(true);
-      setError("");
-      try {
-        const read = await jget("/files/read" + query + "&path=" + encodeURIComponent(target));
-        setOpen({ ...read, original: read.text == null ? "" : read.text });
-        setDraft(read.text == null ? "" : read.text);
-      } catch (err) {
-        setError(err && err.message ? err.message : String(err));
-      } finally {
-        setBusy(false);
-      }
-    }
-    async function save() {
-      if (!open || open.binary) return;
-      setSaving(true);
-      setError("");
-      try {
-        await jpost("/files/write", { node: nodeId, ref: name, path: open.path, text: draft });
-        setOpen({ ...open, original: draft, size: draft.length });
-        if (onToast) onToast("已写入 " + open.path);
-        load(path);
-      } catch (err) {
-        setError("写不进去：" + (err && err.message ? err.message : String(err)));
-      } finally {
-        setSaving(false);
-      }
-    }
-    async function makeDir() {
-      const dirName = newDir.trim();
-      if (!dirName) return;
-      setError("");
-      try {
-        await jpost("/files/mkdir", { node: nodeId, ref: name, path: join(path, dirName) });
-        setNewDir("");
-        if (onToast) onToast("建好了 " + join(path, dirName));
-        load(path);
-      } catch (err) {
-        setError("建不了：" + (err && err.message ? err.message : String(err)));
-      }
-    }
-    async function removeEntry(entryName) {
-      setError("");
-      try {
-        await jpost("/files/remove", { node: nodeId, ref: name, path: join(path, entryName) });
-        setRemoving("");
-        if (onToast) onToast("删掉了 " + join(path, entryName));
-        load(path);
-      } catch (err) {
-        setError("删不掉：" + (err && err.message ? err.message : String(err)));
-      }
-    }
-    function onUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = "";
-      if (!file) return;
-      if (file.size > FILE_VIEW_LIMIT) {
-        setError("这个文件 " + sizeText(file.size) + "，超过 8MB，传不上去。用「终端」里的工具传大文件。");
-        return;
-      }
-      setUploading(true);
-      setError("");
-      const reader = new FileReader();
-      reader.onerror = () => {
-        setUploading(false);
-        setError("读本地文件失败。");
-      };
-      reader.onload = async () => {
-        try {
-          const text = String(reader.result || "");
-          const base64 = text.slice(text.indexOf(",") + 1);
-          await jpost("/files/write", { node: nodeId, ref: name, path: join(path, file.name), base64 });
-          if (onToast) onToast("传上去了 " + file.name);
-          load(path);
-        } catch (err) {
-          setError("传不上去：" + (err && err.message ? err.message : String(err)));
-        } finally {
-          setUploading(false);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-    function crumbs() {
-      const parts = String(path).split("/").filter(Boolean);
-      const nodes = [h("button", {
-        key: "root",
-        "data-cm-crumb": "",
-        onClick: () => goTo("/")
-      }, "/")];
-      let built = "";
-      for (const part of parts) {
-        built += "/" + part;
-        nodes.push(h("span", { key: "sep-" + built, "data-cm-crumbsep": "" }, "›"));
-        nodes.push(h("button", {
-          key: built,
-          "data-cm-crumb": "",
-          onClick: () => goTo(built)
-        }, part));
-      }
-      return nodes;
-    }
-    const dirty = Boolean(open) && !open.binary && draft !== open.original;
-    const entries = dir && Array.isArray(dir.entries) ? dir.entries : [];
-    const head = h(
-      "div",
-      { "data-cm-fhead": "" },
-      h("div", { "data-cm-crumbs": "" }, crumbs()),
-      h(
-        "div",
-        { "data-cm-facts": "" },
-        h("button", {
-          "data-cm-btn": "",
-          "data-cm-compact": "",
-          disabled: busy,
-          onClick: () => load(path)
-        }, busy ? "读…" : "刷新"),
-        // 上传用 <label> 包一个隐藏 input：浏览器自己会打开文件选择框，
-        // 不需要 useRef + .click()（那样还得担心 ref 被当成字符串传下去）。
-        h(
-          "label",
-          {
-            "data-cm-btn": "",
-            "data-cm-compact": "",
-            "data-upload": uploading ? "busy" : "idle",
-            title: "上传文件到当前目录",
-            style: { cursor: uploading ? "progress" : "pointer" }
-          },
-          uploading ? "传…" : "上传",
-          h("input", { type: "file", style: { display: "none" }, onChange: onUpload })
-        ),
-        h("input", {
-          "data-cm-input": "",
-          "data-cm-fnew": "",
-          placeholder: "新目录名",
-          value: newDir,
-          onChange: (event) => setNewDir(event.target.value),
-          onKeyDown: (event) => {
-            if (event.key === "Enter") makeDir();
-          }
-        }),
-        h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: makeDir, disabled: !newDir.trim() }, "建目录")
-      )
-    );
-    let paneBody = null;
-    if (!lxc && !running) {
-      paneBody = h(
-        "div",
-        { "data-cm-hintbox": "" },
-        "容器没在运行。Podman 列目录要进容器里跑命令，所以现在列不出来；已经知道路径的单个文件仍可读写。"
-      );
-    } else if (error && !dir) {
-      paneBody = h("div", { "data-cm-warn": "" }, error);
-    } else if (busy && !dir) {
-      paneBody = h("div", { "data-cm-dim": "" }, "读目录…");
-    } else {
-      const rows = entries.map((entry) => {
-        const active = Boolean(open) && open.path === join(path, entry.name);
-        const confirmHere = removing === entry.name;
-        return h(
-          "div",
-          {
-            key: entry.name,
-            "data-cm-frow": "",
-            ...active ? { "data-on": "" } : {}
-          },
-          h(
-            "button",
-            {
-              "data-cm-fopen": "",
-              "data-kind": entry.type,
-              title: entry.type === "dir" ? "进这个目录" : "打开这个文件",
-              onClick: () => openEntry(entry)
-            },
-            h("span", { "data-cm-ficon": "", "data-kind": entry.type }, entry.type === "dir" ? "▸" : entry.type === "symlink" ? "↗" : "·"),
-            h("span", { "data-cm-fname": "" }, entry.name)
-          ),
-          h("span", { "data-cm-fsize": "" }, entry.type === "dir" ? "目录" : sizeText(entry.size)),
-          confirmHere ? h(
-            "span",
-            { "data-cm-facts": "" },
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", "data-danger": "", onClick: () => removeEntry(entry.name) }, "真删"),
-            h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => setRemoving("") }, "算了")
-          ) : h("button", {
-            "data-cm-btn": "",
-            "data-cm-compact": "",
-            title: "删掉 " + entry.name,
-            onClick: () => setRemoving(entry.name)
-          }, "删")
-        );
-      });
-      paneBody = h(
-        "div",
-        { "data-cm-flist": "" },
-        path === "/" ? null : h(
-          "div",
-          { "data-cm-frow": "", key: ".." },
-          h(
-            "button",
-            { "data-cm-fopen": "", "data-kind": "dir", onClick: () => goTo(fileParentOf(path)) },
-            h("span", { "data-cm-ficon": "", "data-kind": "dir" }, "←"),
-            h("span", { "data-cm-fname": "" }, "..")
-          )
-        ),
-        rows.length ? rows : h("div", { "data-cm-dim": "" }, "这个目录是空的。"),
-        dir && dir.truncated ? h("div", { "data-cm-dim": "" }, "项太多，只列了前 2000 个。") : null
-      );
-    }
-    const editorBody = open ? h(
-      "div",
-      { "data-cm-feditor": "" },
-      h(
-        "div",
-        { "data-cm-feh": "" },
-        h("div", { "data-cm-fename": "", title: open.path }, open.path),
-        h(
-          "div",
-          { "data-cm-facts": "" },
-          h("span", { "data-cm-dim": "" }, sizeText(open.size) + (open.binary ? " · 二进制" : " ·utf8")),
-          open.binary ? h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => downloadBytes(open.name, open.base64) }, "下载") : h("button", {
-            "data-cm-btn": "",
-            "data-cm-compact": "",
-            onClick: () => downloadText2(open.name, draft)
-          }, "下载"),
-          h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => {
-            setOpen(null);
-            setDraft("");
-          } }, "关闭")
-        )
-      ),
-      open.binary ? h("div", { "data-cm-hintbox": "" }, "这是二进制文件，面板里只给下载，不在文本框里改。") : h("textarea", {
-        "data-cm-ftext": "",
-        spellCheck: false,
-        value: draft,
-        onChange: (event) => setDraft(event.target.value)
-      }),
-      h(
-        "div",
-        { "data-cm-facts": "" },
-        !open.binary && dirty ? h("button", { "data-cm-btn": "", "data-primary": "", "data-cm-compact": "", disabled: saving, onClick: save }, saving ? "写…" : "保存") : null,
-        !open.binary && dirty ? h("span", { "data-cm-dim": "" }, "改过，没保存") : null,
-        !open.binary && !dirty ? h("span", { "data-cm-dim": "" }, "没有改动") : null
-      )
-    ) : null;
-    return h(
-      "div",
-      { "data-cm-files": "" },
-      head,
-      error && dir ? h("div", { "data-cm-warn": "" }, error) : null,
-      h(
-        "div",
-        { "data-cm-fgrid": "" },
-        h("div", { "data-cm-fcol": "" }, paneBody),
-        editorBody
-      )
-    );
-  }
+
+  // src/client/index.js
   var index_default = {
     inject: ["slots"],
     apply(ctx) {
