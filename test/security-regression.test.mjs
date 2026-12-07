@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PassThrough } from 'node:stream'
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 import { createApi } from '../lib/api.js'
 import { normalizePodmanCreate } from '../lib/create-spec.js'
@@ -71,6 +73,16 @@ test('创建容器拒绝宿主敏感根目录挂载', () => {
     image: 'alpine',
     volumes: [{ source: '/', destination: '/host' }],
   }), /禁止挂载宿主敏感根目录/)
+  const prevDshHome = process.env.DSH_HOME
+  delete process.env.DSH_HOME
+  try {
+    assert.throws(() => normalizePodmanCreate({
+      image: 'alpine',
+      volumes: [{ source: join(homedir(), '.dsh-next'), destination: '/dsh' }],
+    }), /禁止挂载宿主敏感根目录/)
+  } finally {
+    if (prevDshHome !== undefined) process.env.DSH_HOME = prevDshHome
+  }
 })
 
 test('宿主挂载和自定义命令要求确认', () => {

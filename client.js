@@ -7298,7 +7298,7 @@ function macSwapText(swaps) {
       React.useEffect(() => { load() }, [load])
 
       async function backup(name) {
-        const dir = window.prompt('备份目录（绝对路径）', '/home/icecat/volume-backups')
+        const dir = window.prompt('备份目录（绝对路径）', '')
         if (!dir) return
         setBusy(true)
         try {

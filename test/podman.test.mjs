@@ -410,3 +410,10 @@ test('create 带 memory 且真生效时不给 warning', async () => {
   const created = await driver.create({ name: 'demo', image: 'alpine', memory: '256m' })
   assert.deepEqual(created.warnings, [])
 })
+
+test('quadletAction 拒绝含反斜杠的 unit 名称', async () => {
+  const exec = fakeExec([])
+  const driver = createPodmanDriver({ id: 'p', kind: 'podman', transport: 'local' }, { exec })
+  await assert.rejects(() => driver.quadletAction('bad\\unit.service', 'restart'), /unit 名不合法/)
+  assert.equal(exec.calls.length, 0)
+})
