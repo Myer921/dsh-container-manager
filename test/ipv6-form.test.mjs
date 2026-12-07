@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,7 +11,7 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 test('IPv4 有 DHCP 与静态两档，静态时出地址和网关', () => {
   assert.match(CLIENT, /field\('IPv4', h\('select'/)

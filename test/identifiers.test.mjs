@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,7 +19,7 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const RAW = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const RAW = readClientSource()
 
 /** 语言关键字 + 宿主/内置全局：这些不需要在文件里定义。 */
 const GLOBALS = new Set([

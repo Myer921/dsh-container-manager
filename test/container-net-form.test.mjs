@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 test('容器网络编辑有表单：网桥 / IPv4 / IPv6', () => {
   assert.match(CLIENT, /'网络与地址'/)

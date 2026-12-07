@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -15,7 +16,7 @@ import { assertMac, randomLxcMac } from '../lib/util.js'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 const NET_CONFIG = readFileSync(join(ROOT, 'helper/net-config.mjs'), 'utf8')
 const HELPER = readFileSync(join(ROOT, 'helper/dsh-lxcd.mjs'), 'utf8')
 

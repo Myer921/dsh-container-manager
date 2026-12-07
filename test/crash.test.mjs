@@ -1,11 +1,13 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
+const CSS = readFileSync(join(ROOT, 'src/client.css'), 'utf8')
 
 /**
  * 回归：点「终端」时整个页面消失。
@@ -25,10 +27,10 @@ test('详情区每个 tab 和整个 Panel 都被边界包住', () => {
 })
 
 test('终端高度自适应，不再写死 420px', () => {
-  assert.match(CLIENT, /\[data-cm-term\]\{[^}]*height:clamp\(/, '终端高度应走 clamp 自适应')
-  assert.ok(!/\[data-cm-term\]\{[^}]*height:\s*\d+px/.test(CLIENT), '别再写死固定高度')
+  assert.match(CSS, /\[data-cm-term\]\{[^}]*height:clamp\(/, '终端高度应走 clamp 自适应')
+  assert.ok(!/\[data-cm-term\]\{[^}]*height:\s*\d+px/.test(CSS), '别再写死固定高度')
   // 全屏时高度必须交出去，否则 clamp 会把终端卡在 560px
-  assert.match(CLIENT, /\[data-cm-term-wrap\]\[data-cm-full\] \[data-cm-term\]\{flex:1;height:auto;\}/, '全屏时高度应放开')
+  assert.match(CSS, /\[data-cm-term-wrap\]\[data-cm-full\] \[data-cm-term\]\{flex:1;height:auto;\}/, '全屏时高度应放开')
 })
 
 test('xterm 的关键调用都有防护，出错走 fail 而不是抛到全局', () => {

@@ -14,9 +14,11 @@ import { fileURLToPath } from 'node:url'
  * 渲染一遍：渲染期任何未定义变量都会当场炸出来。
  */
 
+import { readClientSource } from './helpers/client-source.mjs'
+
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PROFILE_ROOT = process.env.CM_PROFILE_ROOT || '/home/icecat/.dsh-next/profiles/web'
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 const selfRequire = createRequire(import.meta.url)
 let React
@@ -32,12 +34,12 @@ try {
 
 /** 从 client.js 里把某个顶层函数整段抠出来。 */
 function extractFunction(name) {
-  const marker = '    function ' + name + '('
+  const marker = '\nfunction ' + name + '('
   const start = CLIENT.indexOf(marker)
-  assert.ok(start >= 0, 'client.js 里找不到函数 ' + name)
-  const next = CLIENT.indexOf('\n    function ', start + marker.length)
+  assert.ok(start >= 0, 'src/client 里找不到函数 ' + name)
+  const next = CLIENT.indexOf('\nfunction ', start + marker.length)
   assert.ok(next > start, name + ' 后面没有别的函数，抽不出来')
-  return CLIENT.slice(start, next)
+  return CLIENT.slice(start + 1, next)
 }
 
 test('react-dom 客户端里确实有字符串 ref 的 #290 校验', () => {

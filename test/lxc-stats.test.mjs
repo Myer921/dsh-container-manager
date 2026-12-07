@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,7 +17,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const HELPER = readFileSync(join(ROOT, 'helper/dsh-lxcd.mjs'), 'utf8')
 const DRIVER = readFileSync(join(ROOT, 'lib/drivers/lxc.js'), 'utf8')
 const STATS = readFileSync(join(ROOT, 'lib/stats.js'), 'utf8')
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 test('helper 有 /lxc/stats 路由', () => {
   assert.match(HELPER, /case '\/lxc\/stats':/)

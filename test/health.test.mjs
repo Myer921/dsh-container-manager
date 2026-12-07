@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -14,7 +15,8 @@ import { normalizeInspect, normalizePsRow, parseHealth } from '../lib/drivers/po
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
+const CSS = readFileSync(join(ROOT, 'src/client.css'), 'utf8')
 
 test('健康状态从 Status 文本里读得出来', () => {
   assert.equal(parseHealth('Up 2 minutes (healthy)'), 'healthy')
@@ -81,7 +83,7 @@ test('详情页有健康卡，带连续失败次数与最近输出', () => {
 })
 
 test('健康徽章三种状态各有色调，未读到时是「未知」', () => {
-  const css = CLIENT.slice(CLIENT.indexOf("[data-cm-health]"), CLIENT.indexOf('[data-cm-healthlog]'))
+  const css = CSS.slice(CSS.indexOf("[data-cm-health]"), CSS.indexOf('[data-cm-healthlog]'))
   for (const tone of ["data-tone='healthy'", "data-tone='unhealthy'", "data-tone='starting'"]) {
     assert.ok(css.includes(tone), '缺少 ' + tone + ' 的样式')
   }

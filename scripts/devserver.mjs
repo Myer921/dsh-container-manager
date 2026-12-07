@@ -4,12 +4,14 @@
  * 无需完整 DSH 宿主；默认数据目录落在临时目录（配合 systemd PrivateTmp 退出即清理）。
  */
 
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, watch } from 'node:fs'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+import { buildClient } from './build-client.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 let ownedTempDir = null
@@ -229,7 +231,20 @@ const server = createServer((req, res) => {
 
 server.on('upgrade', (req, socket, head) => terminal.handleUpgrade(req, socket, head))
 
+let rebuildTimer = null
+const srcWatcher = watch(join(ROOT, 'src'), { recursive: true }, () => {
+  if (rebuildTimer) clearTimeout(rebuildTimer)
+  rebuildTimer = setTimeout(() => {
+    rebuildTimer = null
+    buildClient().catch((error) => {
+      process.stderr.write('[devserver] 前端重建失败：' + String(error && error.message ? error.message : error) + '\n')
+    })
+  }, 80)
+})
+
 function shutdown() {
+  if (rebuildTimer) clearTimeout(rebuildTimer)
+  srcWatcher.close()
   sampler.stop()
   jobs.dispose()
   server.close(() => {

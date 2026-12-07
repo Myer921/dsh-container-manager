@@ -2,42 +2,73 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import * as esbuild from 'esbuild'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const templatePath = join(root, 'src/client.template.js')
-const cssPath = join(root, 'src/client.css')
-const messagesPath = join(root, 'src/client-messages.json')
-const outputPath = join(root, 'client.js')
-const check = process.argv.includes('--check')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const ENTRY = join(ROOT, 'src/client/index.js')
+const OUTPUT = join(ROOT, 'client.js')
 
-function replaceOnce(source, marker, value, label) {
-  const first = source.indexOf(marker)
-  if (first < 0 || source.indexOf(marker, first + marker.length) >= 0) {
-    throw new Error(label + ' 占位符必须恰好出现一次')
-  }
-  return source.slice(0, first) + value + source.slice(first + marker.length)
+const DSH_REACT_PLUGIN = {
+  name: 'dsh-react-external',
+  setup(build) {
+    build.onResolve({ filter: /^react$/ }, () => ({ path: 'react', namespace: 'dsh-react' }))
+    build.onLoad({ filter: /.*/, namespace: 'dsh-react' }, () => ({
+      contents: "export default __dshRequire('react');",
+      loader: 'js',
+    }))
+  },
 }
 
-const template = readFileSync(templatePath, 'utf8')
-const css = readFileSync(cssPath, 'utf8')
-const messages = JSON.parse(readFileSync(messagesPath, 'utf8'))
-if (!messages || typeof messages !== 'object' || Array.isArray(messages)) {
-  throw new Error('client-messages.json 必须是对象')
-}
-const output = replaceOnce(
-  replaceOnce(template, '__CM_CSS__', JSON.stringify(css), 'CSS'),
-  '__CM_MESSAGES__', JSON.stringify(messages),
-  'MESSAGES',
-)
-
-if (check) {
-  const current = readFileSync(outputPath, 'utf8')
-  if (current !== output) {
-    console.error('client.js 与 src/ 不一致，请运行 npm run build:client')
-    process.exit(1)
+export function clientBuildOptions() {
+  return {
+    entryPoints: [ENTRY],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: '__cmPlugin',
+    platform: 'browser',
+    target: ['es2022', 'chrome93', 'firefox92', 'safari15.4'],
+    charset: 'utf8',
+    sourcemap: false,
+    minify: false,
+    define: { 'process.env.NODE_ENV': '"production"' },
+    loader: { '.css': 'text', '.json': 'json' },
+    plugins: [DSH_REACT_PLUGIN],
+    banner: {
+      js: [
+        '/* 由 npm run build:client 从 src/client/ 生成，请勿直接编辑。 */',
+        'window.__ModuleLoader__.load({',
+        "  id: 'dsh-container-manager',",
+        '  factory: (__dshRequire) => {',
+      ].join('\n'),
+    },
+    footer: {
+      js: [
+        '    return __cmPlugin.default || __cmPlugin;',
+        '  },',
+        '});',
+      ].join('\n'),
+    },
   }
-  console.log('client.js 与 src/ 一致')
-} else {
-  writeFileSync(outputPath, output)
+}
+
+export async function buildClient({ check = false } = {}) {
+  const result = await esbuild.build(clientBuildOptions())
+  const output = result.outputFiles[0].text
+  if (check) {
+    const current = readFileSync(OUTPUT, 'utf8')
+    if (current !== output) {
+      console.error('client.js 与 src/ 不一致，请运行 npm run build:client')
+      process.exit(1)
+    }
+    console.log('client.js 与 src/ 一致')
+    return output
+  }
+  writeFileSync(OUTPUT, output)
   console.log('已生成 client.js（' + Buffer.byteLength(output) + ' 字节）')
+  return output
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  await buildClient({ check: process.argv.includes('--check') })
 }

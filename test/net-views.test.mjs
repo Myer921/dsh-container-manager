@@ -13,9 +13,11 @@ import { fileURLToPath } from 'node:url'
  * 渲染期任何未定义变量、坏 prop 都会当场炸。
  */
 
+import { readClientSource } from './helpers/client-source.mjs'
+
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PROFILE_ROOT = process.env.CM_PROFILE_ROOT || '/home/icecat/.dsh-next/profiles/web'
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 const selfRequire = createRequire(import.meta.url)
 let React
@@ -32,12 +34,12 @@ try {
 /** 把一段顶层函数源码连同它依赖的同文件函数一起装进沙箱。 */
 function build(names, extra) {
   const source = names.map((name) => {
-    const marker = '    function ' + name + '('
+    const marker = '\nfunction ' + name + '('
     const start = CLIENT.indexOf(marker)
-    assert.ok(start >= 0, 'client.js 里找不到函数 ' + name)
-    const next = CLIENT.indexOf('\n    function ', start + marker.length)
+    assert.ok(start >= 0, 'src/client 里找不到函数 ' + name)
+    const next = CLIENT.indexOf('\nfunction ', start + marker.length)
     assert.ok(next > start, name + ' 后面没有别的函数，抽不出来')
-    return CLIENT.slice(start, next)
+    return CLIENT.slice(start + 1, next)
   }).join('\n')
   const keys = Object.keys(extra)
   const factory = new Function('React', 'h', ...keys, source + '\nreturn { ' + names.join(', ') + ' }')
