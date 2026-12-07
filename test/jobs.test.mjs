@@ -98,3 +98,21 @@ test('run() 形式也能跑，并带得动 report', async () => {
   assert.deepEqual(done.progress, { percent: 40, note: '一半' })
   store.dispose()
 })
+
+test('dispose 会中止正在运行的任务', async () => {
+  const store = createJobStore({ file: tempFile() })
+  let aborted = false
+  let startedResolve
+  const started = new Promise(resolve => { startedResolve = resolve })
+  store.enqueue({
+    kind: 'helper',
+    label: '长任务',
+    run: ({ signal }) => new Promise(resolve => {
+      signal.addEventListener('abort', () => { aborted = true; resolve({ aborted: true }) }, { once: true })
+      startedResolve()
+    }),
+  })
+  await started
+  store.dispose()
+  assert.equal(aborted, true)
+})
