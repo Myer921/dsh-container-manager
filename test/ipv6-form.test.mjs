@@ -1,16 +1,13 @@
 import test from 'node:test'
-import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+
+import { readClientSource } from './helpers/client-source.mjs'
 
 /**
  * 新建 LXC 表单的地址栏：IPv4 要能 DHCP/静态（含网关），IPv6 要能关闭/DHCPv6/静态。
  * 静态时后端会写进 lxc.net.0.ipv4.* / lxc.net.0.ipv6.*，所以前端得把值原样交上去。
  */
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const CLIENT = readClientSource()
 
 test('IPv4 有 DHCP 与静态两档，静态时出地址和网关', () => {

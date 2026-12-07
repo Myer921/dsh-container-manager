@@ -1,6 +1,6 @@
 import React from 'react'
-import { h, jget, REFRESH_MS } from './runtime.js'
-import { pushCpuSamples, pushHostLoad, sizeText, trendOf } from './format.js'
+import { h, jget } from './runtime.js'
+import { pushCpuSamples, pushHostLoad } from './format.js'
 
 /* ───────────────────────── 小组件 ───────────────────────── */
 

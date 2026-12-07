@@ -1,10 +1,8 @@
 import test from 'node:test'
-import { readClientSource } from './helpers/client-source.mjs'
-import { formatUptime } from '../src/client/format.js'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+
+import { readClientFiles, readClientSource } from './helpers/client-source.mjs'
+import { formatUptime } from '../src/client/format.js'
 
 /**
  * 「被调用但从未定义」审计。
@@ -19,7 +17,7 @@ import { fileURLToPath } from 'node:url'
  * 都必须被认成「已定义」，否则一屏一百多条噪声，没人会去看它。
  */
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const CLIENT_FILES = readClientFiles()
 const RAW = readClientSource()
 
 /** 语言关键字 + 宿主/内置全局：这些不需要在文件里定义。 */
@@ -83,6 +81,17 @@ function collectDefined(code) {
   const defined = new Set()
   const add = (name) => { if (name) defined.add(name) }
 
+  // ESM import 绑定：import X from ... / import { a, b as c } from ...
+  for (const m of code.matchAll(/import\s+([A-Za-z_$][\w$]*)\s+from\b/g)) add(m[1])
+  for (const m of code.matchAll(/import\s*\{([^}]*)\}\s*from\b/g)) {
+    for (const part of m[1].split(',')) {
+      const cleaned = part.trim()
+      if (!cleaned) continue
+      const alias = cleaned.split(/\s+as\s+/).pop().trim()
+      add(alias)
+    }
+  }
+
   for (const m of code.matchAll(/function\s+([A-Za-z_$][\w$]*)/g)) add(m[1])
   for (const m of code.matchAll(/class\s+([A-Za-z_$][\w$]*)/g)) add(m[1])
   for (const m of code.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/g)) add(m[1])
@@ -118,19 +127,31 @@ function collectCalls(code) {
     if (GLOBALS.has(name)) continue
     calls.set(name, (calls.get(name) || 0) + 1)
   }
+  for (const m of code.matchAll(/\bh\(\s*([A-Z][A-Za-z0-9_$]*)\b/g)) {
+    const name = m[1]
+    if (GLOBALS.has(name)) continue
+    calls.set(name, (calls.get(name) || 0) + 1)
+  }
   return calls
 }
 
 const defined = collectDefined(strip(RAW))
 const calls = collectCalls(strip(RAW))
-const missing = [...calls.entries()].filter(([name]) => !defined.has(name))
+const missingPerFile = CLIENT_FILES.flatMap(({ name, code }) => {
+  const stripped = strip(code)
+  const fileDefined = collectDefined(stripped)
+  const fileCalls = collectCalls(stripped)
+  return [...fileCalls.entries()]
+    .filter(([id]) => !fileDefined.has(id))
+    .map(([id, count]) => ({ file: name, id, count }))
+})
 
-test('client.js 里没有被调用却没有定义的标识符', () => {
+test('src/client/*.js 每个模块里没有被调用却未定义或未导入的标识符', () => {
   assert.deepEqual(
-    missing,
+    missingPerFile,
     [],
-    '这些名字被调用了但文件里找不到定义（ReferenceError 会在真机上炸）：' +
-      JSON.stringify(missing),
+    '这些名字被调用或作为组件渲染了，但模块内未定义/未导入（ReferenceError 会在真机上炸）：' +
+      JSON.stringify(missingPerFile),
   )
 })
 

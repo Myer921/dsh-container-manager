@@ -1,7 +1,8 @@
 import React from 'react'
 import { h, jget, jpost } from './runtime.js'
-import { sizeText, formatBytesShort, cpusetCount, humanBytes, cpuQuotaFromMax, ioWeightValue, draftFrom, isSecretKey, REBUILD_FIELDS, draftValueText, envDiff, diffDraft, copyText, parsePortLines, parseEnvLines, parseVolumeLines, randomMac, MAC_RE, macSwapText, FILE_VIEW_LIMIT, fileParentOf, downloadBytes, downloadText } from './format.js'
-import { Dot, field, fieldWide, sec, linesBox, kv } from './ui.js'
+import { sizeText, formatBytesShort, cpusetCount, humanBytes, cpuQuotaFromMax, ioWeightValue, isSecretKey, diffDraft, copyText, randomMac, MAC_RE, macSwapText, FILE_VIEW_LIMIT, fileParentOf, downloadBytes, downloadText } from './format.js'
+import { field, fieldWide, sec } from './ui.js'
+import { MountsPane, SnapshotsPane } from './lxc.js'
 
 /* ───────────────────────── 子面板 ───────────────────────── */
 
@@ -509,7 +510,7 @@ export function PodmanConfigPane({ container }) {
    * 所以它们收进同一页的分段控件里，不再各占一个一级 tab —— 低频操作不该待在最显眼的一行。
    * 这里只是外壳，里面三个面板原样复用，内部逻辑一行没动。
    */
-  function LxcConfigShell({ container, bridges, onToast }) {
+export function LxcConfigShell({ container, bridges, onToast }) {
     const [seg, setSeg] = React.useState('nic')
     const ref = { nodeId: container.nodeId, name: container.name }
     const segs = [

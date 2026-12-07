@@ -1,8 +1,7 @@
 import test from 'node:test'
-import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+
+import { readClientSource } from './helpers/client-source.mjs'
 
 const source = readClientSource()
 

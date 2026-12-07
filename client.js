@@ -1838,20 +1838,20 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     const locale = String(typeof document !== "undefined" && document.documentElement && document.documentElement.lang || typeof navigator !== "undefined" && navigator.language || "zh-CN").toLowerCase();
     return locale.startsWith("en");
   }
-  var t2 = (value) => {
+  var t = (value) => {
     if (!isEnglish() || typeof value !== "string") return value;
     return Object.hasOwn(client_messages_default, value) ? client_messages_default[value] : value;
   };
   var translateChild = (value) => {
     if (Array.isArray(value)) return value.map(translateChild);
-    return t2(value);
+    return t(value);
   };
   var h = (type, props, ...children) => {
     let nextProps = props;
     if (props && typeof props === "object") {
       nextProps = { ...props };
       for (const key of ["placeholder", "title", "aria-label", "alt", "label"]) {
-        if (typeof nextProps[key] === "string") nextProps[key] = t2(nextProps[key]);
+        if (typeof nextProps[key] === "string") nextProps[key] = t(nextProps[key]);
       }
     }
     return rawH(type, nextProps, ...children.map(translateChild));
@@ -1880,6 +1880,14 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
   }
   var JOB_SINK = { open: () => {
   } };
+  function noteJobResult(result) {
+    if (!result || result.status !== "job" || !result.job) return null;
+    try {
+      JOB_SINK.open();
+    } catch {
+    }
+    return result.message || "已入队：" + (result.job.label || result.job.id);
+  }
   async function jpost(path, payload) {
     const res = await fetch(API + path, {
       method: "POST",
@@ -1959,17 +1967,17 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
   function containerIps(container) {
     return (container.networks ?? []).map((network) => network.ip).filter(Boolean);
   }
-  var CPU_HISTORY2 = /* @__PURE__ */ new Map();
+  var CPU_HISTORY = /* @__PURE__ */ new Map();
   var CPU_SAMPLES = 3;
   function pushCpuSamples(byNode) {
     for (const [nodeId, value] of byNode) {
       const rows = value && Array.isArray(value.containers) ? value.containers : [];
       for (const row of rows) {
         const key = nodeId + "/" + row.name;
-        const series = CPU_HISTORY2.get(key) || [];
+        const series = CPU_HISTORY.get(key) || [];
         series.push(Number(row.cpuPercent) || 0);
         while (series.length > CPU_SAMPLES) series.shift();
-        CPU_HISTORY2.set(key, series);
+        CPU_HISTORY.set(key, series);
       }
     }
   }
@@ -2018,7 +2026,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     if (minutes > 0) return minutes + "分";
     return total % 60 + "秒";
   }
-  function downloadText2(filename, text) {
+  function downloadText(filename, text) {
     try {
       const blob = new Blob([String(text ?? "")], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
@@ -2031,6 +2039,13 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       setTimeout(() => URL.revokeObjectURL(url), 4e3);
     } catch {
     }
+  }
+  function stampName(containerName) {
+    const now = /* @__PURE__ */ new Date();
+    const pad = (value) => String(value).padStart(2, "0");
+    const day = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
+    const time = pad(now.getHours()) + pad(now.getMinutes());
+    return "local/" + String(containerName || "container") + ":" + day + "-" + time;
   }
   var JOB_STATE_TEXT = {
     queued: "排队",
@@ -2054,13 +2069,81 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     if (seconds < 60) return `${seconds} 秒后过期`;
     return `${Math.round(seconds / 60)} 分钟后过期`;
   }
-  function formatBytesShort2(bytes) {
+  function formatBytesShort(bytes) {
     const value = Number(bytes);
     if (!Number.isFinite(value) || value <= 0) return "";
     for (const [suffix, size] of [["g", 1024 ** 3], ["m", 1024 ** 2], ["k", 1024]]) {
       if (value >= size && value % size === 0) return value / size + suffix;
     }
     return String(value);
+  }
+  function cpusetCount(text) {
+    const raw = String(text ?? "").trim();
+    if (!raw) return "";
+    let total = 0;
+    for (const part of raw.split(",")) {
+      const piece = part.trim();
+      if (!piece) continue;
+      if (piece.includes("-")) {
+        const bounds = piece.split("-").map((item) => Number(item));
+        if (Number.isFinite(bounds[0]) && Number.isFinite(bounds[1]) && bounds[1] >= bounds[0]) total += bounds[1] - bounds[0] + 1;
+      } else if (Number.isFinite(Number(piece))) {
+        total += 1;
+      }
+    }
+    return total > 0 ? String(total) : "";
+  }
+  function humanBytes(bytes) {
+    if (bytes === "" || bytes === null || bytes === void 0) return "";
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value < 0) return "";
+    if (value >= 1024 ** 3) return (value / 1024 ** 3).toFixed(1).replace(/\.0$/, "") + "g";
+    if (value >= 1024 ** 2) return Math.round(value / 1024 ** 2) + "m";
+    if (value >= 1024) return Math.round(value / 1024) + "k";
+    return String(value);
+  }
+  function cpuQuotaFromMax(text) {
+    const parts = String(text ?? "").trim().split(/\s+/);
+    if (parts.length < 2) return "";
+    const quota = Number(parts[0]);
+    const period = Number(parts[1]);
+    if (!Number.isFinite(quota) || !Number.isFinite(period) || period <= 0) return "";
+    return String(Math.round(quota / period * 100) / 100);
+  }
+  function ioWeightValue(text) {
+    const match = /default\s+(\d+)/.exec(String(text ?? ""));
+    return match ? match[1] : "";
+  }
+  function draftFrom(container, detail) {
+    const d = detail || {};
+    const portsText = (d.ports || []).filter((item) => item && item.hostPort).map((item) => (item.hostIp ? item.hostIp + ":" : "") + item.hostPort + ":" + item.containerPort + (item.protocol && item.protocol !== "tcp" ? "/" + item.protocol : "")).join("\n");
+    const volumesText = (d.mounts || []).filter((item) => item && item.source && item.destination).map((item) => item.source + ":" + item.destination + (item.rw === false ? ":ro" : "")).join("\n");
+    const envText = Array.isArray(d.envKeys) ? d.envKeys.map((key) => key + "=").join("\n") : "";
+    const draft = {
+      at: Date.now(),
+      nodeId: container.nodeId,
+      name: "",
+      image: d.image || container.image || "",
+      network: d.networks && d.networks.length === 1 ? d.networks[0].name : "",
+      portsText,
+      envText,
+      volumesText,
+      commandText: Array.isArray(d.command) ? d.command.join(" ") : "",
+      restart: d.restartPolicy && d.restartPolicy.Name && d.restartPolicy.Name !== "no" ? d.restartPolicy.Name : "no",
+      memory: d.limits && d.limits.memory ? formatBytesShort(d.limits.memory) : "",
+      cpus: d.limits && d.limits.cpus ? String(d.limits.cpus) : ""
+    };
+    if (container.runtime === "lxc" || d.nics && d.nics.length > 0) {
+      const nic = (d.nics || [])[0];
+      draft.distro = container.template ? String(container.template).split("/")[0] : void 0;
+      draft.release = container.template ? String(container.template).split("/")[1] : void 0;
+      draft.arch = container.template ? String(container.template).split("/")[2] : void 0;
+      draft.lxcNet = nic && nic.link ? nic.link : "lxcbr0";
+      draft.ipMode = nic && nic.ipv4 && nic.ipv4.address ? "static" : "dhcp";
+      draft.ipAddress = nic && nic.ipv4 && nic.ipv4.address ? nic.ipv4.address : "";
+      draft.autostart = Boolean(d.autostart);
+    }
+    return draft;
   }
   var SECRET_ENV_KEY = /(SECRET|KEY|PASS|TOKEN|PWD|AUTH|CREDENTIAL)/i;
   var NOT_SECRET_KEY = /(_EXPIRY|_TTL|_TIMEOUT|_MS|_SECONDS?|_COUNT|_LEN|_LENGTH|_SIZE|_URL|_URI|_MODE|_ENABLED|_ENABLE|_TYPE|_NAME|_PATH|_PORT|_HOST|_FILE|_DIR|_MAX|_MIN|_AGE|_AT|_INTERVAL|_RETRY)$/i;
@@ -2198,6 +2281,10 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     return "00:16:3e:" + tail.join(":");
   }
   var MAC_RE = /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/;
+  function macSwapText(swaps) {
+    if (!Array.isArray(swaps) || swaps.length === 0) return "";
+    return "　MAC 撞车已自动避让：" + swaps.map((one) => one.from + " 归 " + one.owner + "，换成 " + one.to).join("；") + "。";
+  }
   var FILE_VIEW_LIMIT = 8 * 1024 * 1024;
   function fileParentOf(path) {
     if (!path || path === "/") return "/";
@@ -5585,6 +5672,129 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
   }
 
   // src/client/lxc.js
+  function SnapshotsPane({ container, onToast }) {
+    const [items, setItems] = react_default.useState([]);
+    const [note, setNote] = react_default.useState("");
+    const [loading, setLoading] = react_default.useState(true);
+    const [error, setError] = react_default.useState(null);
+    const [busy, setBusy] = react_default.useState(false);
+    const [comment, setComment] = react_default.useState("");
+    const [confirmTarget, setConfirmTarget] = react_default.useState(null);
+    const load = react_default.useCallback(async () => {
+      try {
+        const value = await jget("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/snapshots");
+        setItems(Array.isArray(value.snapshots) ? value.snapshots : []);
+        setNote(value.note || "");
+        setError(value.supported === false && value.detail ? value.detail : null);
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setLoading(false);
+      }
+    }, [container.nodeId, container.name]);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    async function act(op, snapshot, text) {
+      setBusy(true);
+      try {
+        const result = await jpost("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/snapshots", {
+          op,
+          snapshot,
+          comment: comment.trim() || void 0
+        });
+        const queued = noteJobResult(result);
+        if (queued) {
+          onToast && onToast(queued);
+        } else if (result && result.status === "pending") {
+          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
+        } else {
+          onToast && onToast(text);
+        }
+        setConfirmTarget(null);
+        await load();
+      } catch (e) {
+        onToast && onToast({ bad: true, text: e && e.message ? e.message : String(e) });
+      } finally {
+        setBusy(false);
+      }
+    }
+    function snapshotsTable() {
+      const rowsList = items.map((item) => {
+        return h(
+          "tr",
+          { key: item.name },
+          h("td", null, item.name),
+          h("td", { "data-cm-dim": "", style: { wordBreak: "break-all" } }, item.detail || "—"),
+          h(
+            "td",
+            null,
+            h(
+              "div",
+              { "data-cm-line": "" },
+              h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget({ op: "restore", name: item.name }) }, "回滚"),
+              h("button", { "data-cm-btn": "", "data-danger": "", disabled: busy, onClick: () => setConfirmTarget({ op: "delete", name: item.name }) }, "删除")
+            )
+          )
+        );
+      });
+      return h(
+        "table",
+        { "data-cm-table": "" },
+        h("thead", null, h(
+          "tr",
+          null,
+          h("th", null, "名字"),
+          h("th", null, "信息"),
+          h("th", null, "")
+        )),
+        h("tbody", null, ...rowsList)
+      );
+    }
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h(
+        "div",
+        { "data-cm-line": "", style: { marginBottom: "8px" } },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "快照（" + items.length + "）"),
+        h("div", { "data-cm-grow": "" }),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: load }, "刷新")
+      ),
+      note ? h("div", { "data-cm-hintbox": "", style: { marginBottom: "8px" } }, note) : null,
+      h(
+        "div",
+        { "data-cm-line": "", style: { marginBottom: "8px" } },
+        h("input", {
+          "data-cm-input": "",
+          style: { flex: "1", minWidth: "180px" },
+          placeholder: "快照备注（可选）",
+          value: comment,
+          onChange: (event) => setComment(event.target.value)
+        }),
+        h("button", {
+          "data-cm-btn": "",
+          "data-primary": "",
+          disabled: busy,
+          onClick: () => act("create", null, "已开始建快照")
+        }, "建快照")
+      ),
+      error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
+      loading ? h("div", { "data-cm-empty": "" }, "读取中…") : items.length === 0 ? h("div", { "data-cm-empty": "" }, "还没有快照。") : snapshotsTable(),
+      confirmTarget ? h(
+        "div",
+        { "data-cm-warn": "", style: { marginTop: "8px", display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } },
+        h("span", null, confirmTarget.op === "restore" ? "回滚到 " + confirmTarget.name + "？当前 rootfs 会被覆盖，容器会被停掉。" : "删除快照 " + confirmTarget.name + "？"),
+        h("button", {
+          "data-cm-btn": "",
+          "data-danger": "",
+          disabled: busy,
+          onClick: () => act(confirmTarget.op, confirmTarget.name, confirmTarget.op === "restore" ? "已回滚" : "已删除")
+        }, "确认"),
+        h("button", { "data-cm-btn": "", disabled: busy, onClick: () => setConfirmTarget(null) }, "算了")
+      ) : null
+    );
+  }
   function LxcCloneCard({ container, onToast }) {
     const [name, setName] = react_default.useState("");
     const [busy, setBusy] = react_default.useState(false);
@@ -5626,6 +5836,83 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
           onChange: (event) => setName(event.target.value)
         }),
         h("button", { "data-cm-btn": "", disabled: busy, onClick: run }, busy ? "克隆中…" : "克隆")
+      )
+    );
+  }
+  function MountsPane({ container, onToast }) {
+    const [text, setText] = react_default.useState("");
+    const [original, setOriginal] = react_default.useState("");
+    const [loading, setLoading] = react_default.useState(true);
+    const [error, setError] = react_default.useState(null);
+    const [busy, setBusy] = react_default.useState(false);
+    react_default.useEffect(() => {
+      let alive = true;
+      jget("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/mounts").then((value) => {
+        if (!alive) return;
+        const lines = (value.mounts || []).map((item) => item.host + "  " + item.target);
+        setText(lines.join("\n"));
+        setOriginal(lines.join("\n"));
+      }).catch((e) => {
+        if (alive) setError(e && e.message ? e.message : String(e));
+      }).finally(() => {
+        if (alive) setLoading(false);
+      });
+      return () => {
+        alive = false;
+      };
+    }, [container.nodeId, container.name]);
+    async function save() {
+      setBusy(true);
+      setError(null);
+      try {
+        const mounts = text.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+          const parts = line.split(/\s+/);
+          return { host: parts[0], target: parts[1] || parts[0] };
+        });
+        const result = await jpost("/containers/" + encodeURIComponent(container.nodeId) + "/" + encodeURIComponent(container.name) + "/mounts", { mounts });
+        if (result && result.status === "pending") {
+          onToast && onToast("已挂起，在下面「待确认」里点确认：" + (result.summary || ""));
+        } else {
+          onToast && onToast("挂载点已写入 config");
+          setOriginal(text);
+        }
+      } catch (e) {
+        setError(e && e.message ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+    }
+    if (loading) return h("div", { "data-cm-empty": "" }, "读取中…");
+    const dirty = text !== original;
+    return h(
+      "div",
+      { "data-cm-card": "" },
+      h(
+        "div",
+        { "data-cm-line": "", style: { marginBottom: "8px" } },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "挂载点"),
+        h("div", { "data-cm-grow": "" }),
+        h("span", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, dirty ? "有未保存的改动" : "没有改动")
+      ),
+      h(
+        "div",
+        { "data-cm-hintbox": "", style: { marginBottom: "8px" } },
+        "一行一个：宿主路径 容器路径。写进 lxc.mount.entry，容器下次启动时生效。"
+      ),
+      error ? h("div", { "data-cm-warn": "", style: { marginBottom: "8px" } }, error) : null,
+      h("textarea", {
+        "data-cm-editor": "",
+        style: { minHeight: "140px" },
+        spellCheck: false,
+        value: text,
+        placeholder: "/srv/data  /data",
+        onChange: (event) => setText(event.target.value)
+      }),
+      h(
+        "div",
+        { "data-cm-line": "", style: { marginTop: "8px" } },
+        h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy || !dirty, onClick: save }, busy ? "保存中…" : "保存"),
+        h("button", { "data-cm-btn": "", disabled: busy || !dirty, onClick: () => setText(original) }, "还原")
       )
     );
   }
@@ -6370,7 +6657,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
   // src/client/container-config.js
   function LimitsCard({ container, node, busy }) {
     const limits = container.limits || {};
-    const [memory, setMemory] = react_default.useState(limits.memory ? formatBytesShort2(limits.memory) : "");
+    const [memory, setMemory] = react_default.useState(limits.memory ? formatBytesShort(limits.memory) : "");
     const [cpus, setCpus] = react_default.useState(limits.cpus ? String(limits.cpus) : "");
     const [working, setWorking] = react_default.useState(false);
     const [error, setError] = react_default.useState(null);
@@ -6506,7 +6793,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
             onChange: (event) => setTail(Number(event.target.value) || 100)
           }, ...[100, 300, 1e3, 2e3].map((value) => h("option", { key: value, value: String(value) }, `最近 ${value} 行`))),
           h("button", { "data-cm-btn": "", ...follow ? { "data-primary": "" } : {}, onClick: () => setFollow((value) => !value) }, follow ? "暂停跟随" : "跟随"),
-          h("button", { "data-cm-btn": "", onClick: () => downloadText2(container.name + "-log.txt", text) }, "下载"),
+          h("button", { "data-cm-btn": "", onClick: () => downloadText(container.name + "-log.txt", text) }, "下载"),
           h("button", { "data-cm-btn": "", disabled: loading, onClick: () => load(false) }, loading ? "读取中…" : "刷新")
         ),
         error ? h("div", { "data-cm-warn": "", style: { marginTop: "8px" } }, error) : null,
@@ -6550,9 +6837,9 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
           cpus: lim.cpus !== null && lim.cpus !== void 0 ? String(lim.cpus) : "",
           cpuShares: lim.cpuShares ? String(lim.cpuShares) : "",
           cpusetCpus: lim.cpusetCpus || "",
-          memory: lim.memory ? formatBytesShort2(lim.memory) || String(lim.memory) : "",
-          memoryReservation: lim.memoryReservation ? formatBytesShort2(lim.memoryReservation) || String(lim.memoryReservation) : "",
-          memorySwap: lim.memorySwap && lim.memorySwap > 0 ? formatBytesShort2(lim.memorySwap) || String(lim.memorySwap) : "",
+          memory: lim.memory ? formatBytesShort(lim.memory) || String(lim.memory) : "",
+          memoryReservation: lim.memoryReservation ? formatBytesShort(lim.memoryReservation) || String(lim.memoryReservation) : "",
+          memorySwap: lim.memorySwap && lim.memorySwap > 0 ? formatBytesShort(lim.memorySwap) || String(lim.memorySwap) : "",
           blkioWeight: lim.blkioWeight ? String(lim.blkioWeight) : ""
         });
         const imm = data.immutable || {};
@@ -6756,7 +7043,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
           h(
             "span",
             { "data-cm-mono": "" },
-            "mem=" + (limitsLive.memory ? formatBytesShort2(limitsLive.memory) : "不限") + " · pids=" + (limitsLive.pidsLimit ? limitsLive.pidsLimit : "不限")
+            "mem=" + (limitsLive.memory ? formatBytesShort(limitsLive.memory) : "不限") + " · pids=" + (limitsLive.pidsLimit ? limitsLive.pidsLimit : "不限")
           )
         )
       ),
@@ -6961,6 +7248,554 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
           h("span", { "data-cm-dim": "" }, "PID"),
           h("span", { "data-cm-mono": "" }, detail && detail.pid ? String(detail.pid) : "—")
         )
+      )
+    );
+  }
+  function LxcConfigShell({ container, bridges, onToast }) {
+    const [seg, setSeg] = react_default.useState("nic");
+    const ref = { nodeId: container.nodeId, name: container.name };
+    const segs = [
+      ["nic", "网卡与资源"],
+      ["mount", "挂载点"],
+      ["snap", "快照"]
+    ];
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-seg": "" },
+        ...segs.map(([id, label]) => h("button", {
+          key: id,
+          "data-cm-segitem": "",
+          "data-active": seg === id ? "" : void 0,
+          onClick: () => setSeg(id)
+        }, label))
+      ),
+      seg === "nic" ? h(ConfigPane, { container, bridges }) : seg === "mount" ? h(MountsPane, { container: ref, onToast }) : h(SnapshotsPane, { container: ref, onToast })
+    );
+  }
+  function ConfigPane({ container, bridges }) {
+    const [nicText, setNicText] = react_default.useState("");
+    const [nicLink, setNicLink] = react_default.useState("lxcbr0");
+    const [nicIpMode, setNicIpMode] = react_default.useState("dhcp");
+    const [nicIp, setNicIp] = react_default.useState("");
+    const [nicGw, setNicGw] = react_default.useState("");
+    const [nic6Mode, setNic6Mode] = react_default.useState("off");
+    const [nic6Ip, setNic6Ip] = react_default.useState("");
+    const [nic6Gw, setNic6Gw] = react_default.useState("");
+    const [nicRawMode, setNicRawMode] = react_default.useState(false);
+    const [nicMac, setNicMac] = react_default.useState("");
+    const [nicMacAuto, setNicMacAuto] = react_default.useState(false);
+    const [nicHadMac, setNicHadMac] = react_default.useState(false);
+    const [error, setError] = react_default.useState(null);
+    const [busy, setBusy] = react_default.useState(false);
+    const [toast, setToast] = react_default.useState(null);
+    const bridgeList = Array.isArray(bridges) ? bridges : [];
+    const [autostartOn, setAutostartOn] = react_default.useState(false);
+    const [memoryText, setMemoryText] = react_default.useState("");
+    const [settingsBusy, setSettingsBusy] = react_default.useState(false);
+    const [settingsToast, setSettingsToast] = react_default.useState(null);
+    const [coresText, setCoresText] = react_default.useState("");
+    const [swapText, setSwapText] = react_default.useState("");
+    const [liveInfo, setLiveInfo] = react_default.useState(null);
+    const [resourceBusy, setResourceBusy] = react_default.useState(false);
+    const [resourceToast, setResourceToast] = react_default.useState(null);
+    const [hostnameText, setHostnameText] = react_default.useState("");
+    const [startOrderText, setStartOrderText] = react_default.useState("");
+    const [startDelayText, setStartDelayText] = react_default.useState("");
+    const [initCmdText, setInitCmdText] = react_default.useState("");
+    const [capDropText, setCapDropText] = react_default.useState("");
+    const [cpuQuotaText, setCpuQuotaText] = react_default.useState("");
+    const [cpuWeightText, setCpuWeightText] = react_default.useState("");
+    const [memoryHighText, setMemoryHighText] = react_default.useState("");
+    const [oomGroupOn, setOomGroupOn] = react_default.useState(false);
+    const [pidsText, setPidsText] = react_default.useState("");
+    const [ioWeightText, setIoWeightText] = react_default.useState("");
+    const isLxc = container.runtime === "lxc";
+    const base = `/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}`;
+    function applyResourceState(data) {
+      if (!data) return;
+      const live = data.resources || {};
+      const settings = data.settings || {};
+      setAutostartOn(settings.autostart === true || data.autostart === true);
+      const memLimit = live.memoryMax && live.memoryMax !== "max" ? live.memoryMax : settings.memoryMax || "";
+      setMemoryText(memLimit ? formatBytesShort(memLimit) || String(memLimit) : "");
+      const swapLimit = live.swapMax && live.swapMax !== "max" ? live.swapMax : settings.swapMax || "";
+      setSwapText(swapLimit ? formatBytesShort(swapLimit) || String(swapLimit) : "");
+      setCoresText(cpusetCount(live.cpusetCpus || settings.cores || ""));
+      setHostnameText(settings.hostname || "");
+      setStartOrderText(settings.startOrder || "");
+      setStartDelayText(settings.startDelay || "");
+      setInitCmdText(settings.initCmd || "");
+      setCapDropText(settings.capDrop || "");
+      setCpuQuotaText(cpuQuotaFromMax(live.cpuMax || settings.cpuMax || ""));
+      const weight = live.cpuWeight || settings.cpuWeight || "";
+      setCpuWeightText(weight && weight !== "100" ? weight : "");
+      const high = live.memoryHigh && live.memoryHigh !== "max" ? live.memoryHigh : settings.memoryHigh || "";
+      setMemoryHighText(high ? formatBytesShort(high) || String(high) : "");
+      setOomGroupOn((live.oomGroup || settings.oomGroup || "") === "1" || settings.oomGroup === true);
+      const pids = live.pidsMax && live.pidsMax !== "max" ? live.pidsMax : settings.pidsMax || "";
+      setPidsText(pids || "");
+      setIoWeightText(ioWeightValue(live.ioWeight || settings.ioWeight || ""));
+      setLiveInfo({
+        cpuset: live.cpusetCpus || "",
+        effective: live.cpusetEffective || "",
+        cpuMax: live.cpuMax || "",
+        cpuWeight: live.cpuWeight || "",
+        memoryMax: live.memoryMax || "",
+        memoryCurrent: live.memoryCurrent || "",
+        memoryHigh: live.memoryHigh || "",
+        memoryPeak: live.memoryPeak || "",
+        oomGroup: live.oomGroup || "",
+        swapMax: live.swapMax || "",
+        swapCurrent: live.swapCurrent || "",
+        pidsMax: live.pidsMax || "",
+        pidsCurrent: live.pidsCurrent || "",
+        ioWeight: live.ioWeight || ""
+      });
+    }
+    react_default.useEffect(() => {
+      if (!isLxc) return;
+      let alive = true;
+      jget(base + "/network").then((data) => {
+        if (!alive) return;
+        const nics = Array.isArray(data.nics) ? data.nics : [];
+        setNicText(JSON.stringify(nics, null, 2));
+        const nic = nics[0];
+        if (nic) {
+          applyNicToForm(nic);
+        }
+        const exotic = nics.length > 1 || nics.some((item) => item && (item.type === "macvlan" || item.mtu != null));
+        if (exotic) setNicRawMode(true);
+      }).catch((e) => {
+        if (alive) setError(e.message);
+      });
+      jget(base).then((data) => {
+        if (!alive || !data) return;
+        applyResourceState(data);
+      }).catch(() => {
+      });
+      return () => {
+        alive = false;
+      };
+    }, [container.nodeId, container.name, isLxc]);
+    if (!isLxc) {
+      return h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "Podman 容器配置"),
+        h("div", { "data-cm-dim": "" }, "Podman 的容器配置用「概览 → 展开原始数据」看。要改端口/网络归属，目前只能重建容器（第一版不提供一键重建）。")
+      );
+    }
+    function applyNicToForm(nic) {
+      if (!nic) return;
+      setNicLink(nic.link || "lxcbr0");
+      setNicMac(nic.hwaddr || "");
+      setNicMacAuto(false);
+      setNicHadMac(Boolean(nic.hwaddr));
+      if (nic.ipv4 && nic.ipv4.address) {
+        setNicIpMode("static");
+        setNicIp(nic.ipv4.address);
+        setNicGw(nic.ipv4.gateway || "");
+      } else {
+        setNicIpMode("dhcp");
+        setNicIp("");
+        setNicGw("");
+      }
+      if (nic.ipv6 && nic.ipv6.address) {
+        setNic6Mode("static");
+        setNic6Ip(nic.ipv6.address);
+        setNic6Gw(nic.ipv6.gateway || "");
+      } else {
+        setNic6Mode("off");
+        setNic6Ip("");
+        setNic6Gw("");
+      }
+    }
+    function nicsFromForm() {
+      const nic = { type: "veth", link: nicLink };
+      if (nicMac.trim()) {
+        nic.hwaddr = nicMac.trim();
+        if (nicMacAuto) nic.hwaddrAuto = true;
+      }
+      if (nicIpMode === "static") {
+        nic.ipv4 = { address: nicIp.trim() };
+        if (nicGw.trim()) nic.ipv4.gateway = nicGw.trim();
+      }
+      if (nic6Mode === "static") {
+        nic.ipv6 = { address: nic6Ip.trim() };
+        if (nic6Gw.trim()) nic.ipv6.gateway = nic6Gw.trim();
+      }
+      return [nic];
+    }
+    async function save() {
+      let nics;
+      if (nicRawMode) {
+        try {
+          nics = JSON.parse(nicText);
+        } catch {
+          setToast({ bad: true, text: "JSON 解析失败。" });
+          return;
+        }
+      } else {
+        if (nicIpMode === "static" && !nicIp.trim()) {
+          setToast({ bad: true, text: "静态 IPv4 要给地址（带前缀，例如 10.0.3.230/24）。" });
+          return;
+        }
+        if (nic6Mode === "static" && !nic6Ip.trim()) {
+          setToast({ bad: true, text: "静态 IPv6 要给地址（带前缀，例如 2408:8207::5/64）。" });
+          return;
+        }
+        if (nicMac.trim() && !MAC_RE.test(nicMac.trim())) {
+          setToast({ bad: true, text: "MAC 格式不对：要 6 组两位十六进制，例如 00:16:3e:8a:1c:44。" });
+          return;
+        }
+        nics = nicsFromForm();
+      }
+      if (!Array.isArray(nics) || nics.length === 0) {
+        setToast({ bad: true, text: "至少要有一块网卡。" });
+        return;
+      }
+      setBusy(true);
+      try {
+        const result = await jpost(`/containers/${encodeURIComponent(container.nodeId)}/${encodeURIComponent(container.name)}/network`, { nics, restart: true });
+        setToast(result && result.status === "pending" ? "已挂起，去下面「待确认」点确认；确认后会重启容器。" : "已保存。" + macSwapText(result && result.swaps));
+      } catch (e) {
+        setToast({ bad: true, text: e.message });
+      } finally {
+        setBusy(false);
+      }
+    }
+    function describeSave(result, liveText) {
+      const parts = [liveText];
+      if (result && result.hostnameLive === false) {
+        parts.push("运行中的主机名没改成功（容器里可能没有 hostname 命令），重启后按 config 生效");
+      }
+      const need = Array.isArray(result && result.restartRequired) ? result.restartRequired : [];
+      if (need.length > 0) parts.push(need.join(" / ") + " 要重启容器才生效");
+      return parts.join("；");
+    }
+    async function saveBasics() {
+      setSettingsBusy(true);
+      setSettingsToast(null);
+      try {
+        const result = await jpost(base + "/resources", {
+          hostname: hostnameText.trim(),
+          autostart: autostartOn,
+          startOrder: startOrderText.trim(),
+          startDelay: startDelayText.trim(),
+          initCmd: initCmdText.trim(),
+          capDrop: capDropText.trim()
+        });
+        setSettingsToast({ text: describeSave(result, result && result.live ? "已保存并生效" : "已写进 config") });
+        const fresh = await jget(base).catch(() => null);
+        if (fresh) applyResourceState(fresh);
+      } catch (e) {
+        setSettingsToast({ bad: true, text: e && e.message ? e.message : String(e) });
+      } finally {
+        setSettingsBusy(false);
+      }
+    }
+    async function saveResources() {
+      setResourceBusy(true);
+      setResourceToast(null);
+      try {
+        const result = await jpost(base + "/resources", {
+          cores: coresText.trim(),
+          cpuQuota: cpuQuotaText.trim(),
+          cpuWeight: cpuWeightText.trim(),
+          memory: memoryText.trim(),
+          memoryHigh: memoryHighText.trim(),
+          swap: swapText.trim(),
+          oomGroup: oomGroupOn,
+          pids: pidsText.trim(),
+          ioWeight: ioWeightText.trim()
+        });
+        setResourceToast({
+          text: describeSave(result, result && result.live ? "已立即生效：cgroup 改了，config 也写好了（下次开机还是这个值）" : "已写进 config。容器没在运行，下次启动生效")
+        });
+        const fresh = await jget(base).catch(() => null);
+        if (fresh) applyResourceState(fresh);
+      } catch (e) {
+        setResourceToast({ bad: true, text: e && e.message ? e.message : String(e) });
+      } finally {
+        setResourceBusy(false);
+      }
+    }
+    const linkChoices = bridgeList.length > 0 ? bridgeList : [{ name: "lxcbr0" }];
+    function toggleRawMode() {
+      if (!nicRawMode) {
+        setNicText(JSON.stringify(nicsFromForm(), null, 2));
+        setNicRawMode(true);
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(nicText);
+      } catch (e) {
+        setToast({ bad: true, text: "JSON 解析失败，先改好再收起来：" + (e && e.message ? e.message : e) });
+        return;
+      }
+      const first = Array.isArray(parsed) ? parsed[0] : null;
+      if (!first || typeof first !== "object") {
+        setToast({ bad: true, text: "JSON 得是一个非空数组，第一项是网卡对象。" });
+        return;
+      }
+      const mac = String(first.hwaddr || "").trim();
+      if (mac && !MAC_RE.test(mac)) {
+        setToast({ bad: true, text: "JSON 里的 hwaddr 格式不对：" + mac });
+        return;
+      }
+      applyNicToForm(first);
+      setNicRawMode(false);
+    }
+    const nicForm = h(
+      "fieldset",
+      {
+        "data-cm-form": "",
+        disabled: nicRawMode,
+        style: { border: "none", margin: 0, padding: 0, minWidth: 0, opacity: nicRawMode ? 0.45 : 1 }
+      },
+      sec("网络"),
+      field("网桥", h(
+        "select",
+        { "data-cm-select": "", value: nicLink, onChange: (e) => setNicLink(e.target.value) },
+        ...linkChoices.map((item) => h("option", { key: item.name, value: item.name }, item.name + (item.address ? "（" + item.address + "）" : "")))
+      )),
+      field("MAC 地址", h(
+        "div",
+        { style: { display: "flex", gap: "6px", alignItems: "center" } },
+        h("input", {
+          "data-cm-input": "",
+          value: nicMac,
+          placeholder: "00:16:3e:8a:1c:44",
+          spellCheck: false,
+          style: { flex: "1", minWidth: "0", fontFamily: "var(--cm-mono)", ...nicMac.trim() && !MAC_RE.test(nicMac.trim()) ? { borderColor: "var(--cm-danger)" } : {} },
+          onChange: (e) => {
+            setNicMac(e.target.value);
+            setNicMacAuto(false);
+          }
+        }),
+        h("button", {
+          "data-cm-btn": "",
+          type: "button",
+          onClick: () => {
+            setNicMac(randomMac());
+            setNicMacAuto(true);
+          }
+        }, "随机")
+      )),
+      !nicHadMac && !nicMac.trim() ? fieldWide("", h(
+        "div",
+        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+        "这台建的时候没写 hwaddr，MAC 由内核随机生成 —— 容器每重启一次就可能变。填上并保存就固定了。"
+      )) : null,
+      field("IPv4", h(
+        "select",
+        { "data-cm-select": "", value: nicIpMode, onChange: (e) => setNicIpMode(e.target.value) },
+        h("option", { value: "dhcp" }, "DHCP"),
+        h("option", { value: "static" }, "静态")
+      )),
+      nicIpMode === "static" ? field("IPv4 地址", h("input", { "data-cm-input": "", value: nicIp, placeholder: "10.0.3.230/24", onChange: (e) => setNicIp(e.target.value) })) : null,
+      nicIpMode === "static" ? field("IPv4 网关", h("input", { "data-cm-input": "", value: nicGw, placeholder: "10.0.3.1，可留空", onChange: (e) => setNicGw(e.target.value) })) : null,
+      field("IPv6", h(
+        "select",
+        { "data-cm-select": "", value: nic6Mode, onChange: (e) => setNic6Mode(e.target.value) },
+        h("option", { value: "off" }, "关闭"),
+        h("option", { value: "dhcp" }, "DHCPv6"),
+        h("option", { value: "static" }, "静态")
+      )),
+      nic6Mode === "dhcp" ? fieldWide("", h(
+        "div",
+        { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+        "DHCPv6 靠容器里的客户端与宿主的 RA / DHCPv6 服务拿地址，插件不写死配置。"
+      )) : null,
+      nic6Mode === "static" ? field("IPv6 地址", h("input", { "data-cm-input": "", value: nic6Ip, placeholder: "2408:8207::5/64", onChange: (e) => setNic6Ip(e.target.value) })) : null,
+      nic6Mode === "static" ? field("IPv6 网关", h("input", { "data-cm-input": "", value: nic6Gw, placeholder: "fe80::1，可留空", onChange: (e) => setNic6Gw(e.target.value) })) : null,
+      sec("高级"),
+      fieldWide("", h(
+        "div",
+        { style: { display: "flex", gap: "8px", alignItems: "center" } },
+        h(
+          "button",
+          { "data-cm-btn": "", type: "button", onClick: toggleRawMode },
+          nicRawMode ? "收起原始 JSON" : "直接编辑原始 JSON"
+        ),
+        h(
+          "span",
+          { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+          nicRawMode ? "当前以原始 JSON 为准，上面的字段不参与保存。" : "多网卡、macvlan、mtu 这些只能在这里改；切换时会把表单里的值带过去。"
+        )
+      )),
+      nicRawMode ? fieldWide("网卡数组（JSON）", h("textarea", {
+        "data-cm-input": "",
+        style: { width: "100%", minHeight: "180px", fontFamily: "var(--cm-mono)", fontSize: "var(--cm-f-sm)", whiteSpace: "pre" },
+        value: nicText,
+        onChange: (event) => setNicText(event.target.value)
+      })) : null
+    );
+    return h(
+      "div",
+      null,
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "网络与地址"),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginBottom: "8px" } },
+          "保存后先挂起，确认时写进 /var/lib/lxc/<名字>/config（自动备份）并重启容器生效。"
+        ),
+        error ? h("div", { "data-cm-warn": "" }, error) : null,
+        nicForm,
+        h(
+          "div",
+          { "data-cm-actions": "" },
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: busy, onClick: save }, busy ? "保存中…" : "保存（会挂起）")
+        ),
+        toast ? h("div", { "data-cm-toast": "", ...toast.bad ? { "data-bad": "" } : {} }, toast.text) : null
+      ),
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "基本与安全"),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginBottom: "8px" } },
+          "写进 /var/lib/lxc/<名字>/config（写前自动备份）。主机名会顺手在运行中的容器里也改掉；",
+          "capabilities、init 命令、启动顺序是启动那一刻才读的，改完要重启容器。"
+        ),
+        h(
+          "div",
+          { "data-cm-form": "" },
+          field("主机名", h("input", {
+            "data-cm-input": "",
+            value: hostnameText,
+            placeholder: "留空 = 用容器名",
+            onChange: (e) => setHostnameText(e.target.value)
+          })),
+          field("开机自启", h(
+            "select",
+            { "data-cm-select": "", value: autostartOn ? "1" : "0", onChange: (e) => setAutostartOn(e.target.value === "1") },
+            h("option", { value: "0" }, "不开"),
+            h("option", { value: "1" }, "开")
+          )),
+          field("启动顺序", h("input", {
+            "data-cm-input": "",
+            type: "number",
+            min: "0",
+            value: startOrderText,
+            placeholder: "越大越后启动，留空 = 默认",
+            onChange: (e) => setStartOrderText(e.target.value)
+          })),
+          field("启动延迟（秒）", h("input", {
+            "data-cm-input": "",
+            type: "number",
+            min: "0",
+            value: startDelayText,
+            placeholder: "等几秒再起，留空 = 0",
+            onChange: (e) => setStartDelayText(e.target.value)
+          }))
+        ),
+        h(
+          "div",
+          { "data-cm-form": "", style: { marginTop: "8px" } },
+          fieldWide("init 命令", h("input", {
+            "data-cm-input": "",
+            value: initCmdText,
+            placeholder: "留空 = 发行版默认 init（例如 /sbin/init；填 /bin/sh 就是直接进 shell）",
+            onChange: (e) => setInitCmdText(e.target.value)
+          })),
+          fieldWide("丢弃的 capabilities", h("input", {
+            "data-cm-input": "",
+            value: capDropText,
+            placeholder: "空格分隔，例如 sys_module mac_admin mac_override；留空 = 不丢弃",
+            onChange: (e) => setCapDropText(e.target.value)
+          }))
+        ),
+        h(
+          "div",
+          { "data-cm-actions": "" },
+          h("div", { "data-cm-grow": "" }),
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: settingsBusy, onClick: saveBasics }, settingsBusy ? "提交中…" : "保存")
+        ),
+        settingsToast ? h("div", { ...settingsToast.bad ? { "data-cm-warn": "" } : { "data-cm-dim": "" }, style: { marginTop: "6px" } }, settingsToast.text) : null
+      ),
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "资源（CPU / 内存 / 进程 / IO）"),
+        h(
+          "div",
+          { "data-cm-dim": "", style: { marginBottom: "8px" } },
+          "点「立即生效」就写进 cgroup，容器在跑也不用重启；同一份值会写回 config，下次开机照旧。留空 = 不限（权重留空 = 内核默认 100）。"
+        ),
+        h(
+          "div",
+          { "data-cm-form": "" },
+          field("CPU 绑核", h("input", {
+            "data-cm-input": "",
+            type: "number",
+            min: "1",
+            value: coresText,
+            placeholder: "核心数，例如 4，留空 = 不绑核",
+            onChange: (e) => setCoresText(e.target.value)
+          })),
+          field("CPU 配额（核）", h("input", {
+            "data-cm-input": "",
+            type: "number",
+            min: "0",
+            step: "0.1",
+            value: cpuQuotaText,
+            placeholder: "1.5 = 一个半核，留空 = 不限",
+            onChange: (e) => setCpuQuotaText(e.target.value)
+          })),
+          field("CPU 权重", h("input", {
+            "data-cm-input": "",
+            type: "number",
+            min: "1",
+            max: "10000",
+            value: cpuWeightText,
+            placeholder: "1..10000，默认 100",
+            onChange: (e) => setCpuWeightText(e.target.value)
+          })),
+          field("内存上限", h("input", { "data-cm-input": "", value: memoryText, placeholder: "512m，留空 = 不限", onChange: (e) => setMemoryText(e.target.value) })),
+          field("内存软限", h("input", { "data-cm-input": "", value: memoryHighText, placeholder: "超过先回收、不直接 OOM，留空 = 不限", onChange: (e) => setMemoryHighText(e.target.value) })),
+          field("swap 上限", h("input", { "data-cm-input": "", value: swapText, placeholder: "512m，留空 = 不限", onChange: (e) => setSwapText(e.target.value) })),
+          field("PID 上限", h("input", { "data-cm-input": "", value: pidsText, placeholder: "例如 512，留空 = 不限", onChange: (e) => setPidsText(e.target.value) })),
+          field("IO 权重", h("input", {
+            "data-cm-input": "",
+            type: "number",
+            min: "1",
+            max: "10000",
+            value: ioWeightText,
+            placeholder: "1..10000，默认 100",
+            onChange: (e) => setIoWeightText(e.target.value)
+          }))
+        ),
+        h(
+          "div",
+          { "data-cm-form": "", style: { marginTop: "8px" } },
+          field("内存耗尽时", h(
+            "select",
+            { "data-cm-select": "", value: oomGroupOn ? "1" : "0", onChange: (e) => setOomGroupOn(e.target.value === "1") },
+            h("option", { value: "0" }, "只杀一个进程"),
+            h("option", { value: "1" }, "整组一起终止（oom.group）")
+          ))
+        ),
+        h(
+          "div",
+          { "data-cm-actions": "" },
+          h("div", { "data-cm-grow": "" }),
+          h("button", { "data-cm-btn": "", "data-primary": "", disabled: resourceBusy, onClick: saveResources }, resourceBusy ? "应用中…" : "立即生效")
+        ),
+        liveInfo ? h(
+          "div",
+          { "data-cm-dim": "", "data-cm-mono": "", style: { marginTop: "6px", fontSize: "var(--cm-f-xs)", lineHeight: "1.7" } },
+          "cgroup 实时值：cpuset=" + (liveInfo.cpuset || "不限") + "，cpu.max=" + (cpuQuotaFromMax(liveInfo.cpuMax) ? cpuQuotaFromMax(liveInfo.cpuMax) + " 核" : "不限") + "，cpu.weight=" + (liveInfo.cpuWeight || "—") + "，memory.max=" + (liveInfo.memoryMax === "max" ? "不限" : humanBytes(liveInfo.memoryMax) || "—") + (liveInfo.memoryCurrent ? "（已用 " + humanBytes(liveInfo.memoryCurrent) + "）" : "") + "，swap.max=" + (liveInfo.swapMax === "max" ? "不限" : humanBytes(liveInfo.swapMax) || "—") + "，pids=" + (liveInfo.pidsCurrent || "—") + "/" + (liveInfo.pidsMax === "max" ? "不限" : liveInfo.pidsMax || "—") + "，io.weight=" + (ioWeightValue(liveInfo.ioWeight) || "—")
+        ) : null,
+        resourceToast ? h("div", { ...resourceToast.bad ? { "data-cm-warn": "" } : { "data-cm-dim": "" }, style: { marginTop: "6px" } }, resourceToast.text) : null
       )
     );
   }
@@ -7315,7 +8150,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
           open.binary ? h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => downloadBytes(open.name, open.base64) }, "下载") : h("button", {
             "data-cm-btn": "",
             "data-cm-compact": "",
-            onClick: () => downloadText2(open.name, draft)
+            onClick: () => downloadText(open.name, draft)
           }, "下载"),
           h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => {
             setOpen(null);

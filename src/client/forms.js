@@ -1,6 +1,6 @@
 import React from 'react'
 import { h, jget, jpost } from './runtime.js'
-import { parsePortLines, parseEnvLines, parseVolumeLines, randomMac, MAC_RE, macSwapText } from './format.js'
+import { parsePortLines, parseEnvLines, parseVolumeLines, randomMac, MAC_RE } from './format.js'
 import { field, fieldWide, sec, linesBox } from './ui.js'
 
 /* ───────────────────────── 新建容器 ───────────────────────── */

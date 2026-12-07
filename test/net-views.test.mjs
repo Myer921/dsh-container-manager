@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 /**
  * 回归：网络模块的每一块都得真渲染一次。
@@ -24,7 +22,6 @@ import {
   HostRoutesView,
 } from '../src/client/host-net.js'
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PROFILE_ROOT = process.env.CM_PROFILE_ROOT || '/home/icecat/.dsh-next/profiles/web'
 const CLIENT = readClientSource()
 globalThis.document = { documentElement: { lang: 'zh-CN' } }

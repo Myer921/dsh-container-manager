@@ -1,9 +1,7 @@
 import test from 'node:test'
-import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+
+import { readClientSource } from './helpers/client-source.mjs'
 
 /**
  * LXC 页三件事：
@@ -13,7 +11,6 @@ import { fileURLToPath } from 'node:url'
  *    桥接要自建这件事写成正文说明
  */
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const CLIENT = readClientSource()
 
 test('新建表单只列当前页那一类节点', () => {

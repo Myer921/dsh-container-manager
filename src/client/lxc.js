@@ -1,7 +1,6 @@
 import React from 'react'
-import { h, jget, jpost } from './runtime.js'
-import { sizeText, clockText, stampName, formatBytesShort, copyText } from './format.js'
-import { Dot, field, kv } from './ui.js'
+import { h, jget, jpost, noteJobResult } from './runtime.js'
+import { clockText, humanBytes } from './format.js'
 
 /* ───────────────────── LXC：快照 / 挂载 ───────────────────── */
 

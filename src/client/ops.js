@@ -1,7 +1,7 @@
 import React from 'react'
 import { API, h, jget, jpost } from './runtime.js'
-import { AUDIT_FILTERS, AUDIT_DANGER, clockText, auditOk, copyText, downloadText } from './format.js'
-import { Dot, kv, field } from './ui.js'
+import { AUDIT_FILTERS, AUDIT_DANGER, clockText, auditOk } from './format.js'
+import { Dot } from './ui.js'
 
 /* ───────────────── 能力体检（rootless 到底能做什么） ───────────────── */
 

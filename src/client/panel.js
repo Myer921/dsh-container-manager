@@ -1,12 +1,12 @@
 import React from 'react'
-import { h, jget, jpost, REFRESH_MS, JOB_SINK } from './runtime.js'
-import { stateTone, containerTone, exitCodeHint, exitCodeShort, stateLabel, containerIps, trendOf, LOAD_HISTORY, sizeText, formatUptime, JOB_STATE_TEXT, jobClock, expiryText, isSecretKey, copyText, formatBytesShort, cpusetCount } from './format.js'
+import { h, jget, jpost, t, noteJobResult, REFRESH_MS, JOB_SINK } from './runtime.js'
+import { stateTone, containerTone, exitCodeHint, exitCodeShort, stateLabel, containerIps, trendOf, CPU_HISTORY, LOAD_HISTORY, sizeText, formatUptime, stampName, draftFrom, macSwapText, JOB_STATE_TEXT, jobClock, expiryText } from './format.js'
 import { Dot, Glyph, DataTile, InfoCell, kv, PaneBoundary, useStats, useHostHistory, HostSpark, RowBars, Meter, TabContent, useHostNet, planBlock, VIEWS, PODMAN_TABS, LXC_TABS, HOST_TABS } from './ui.js'
-import { ConnectionEditor, HostInterfacesView, ConnectionCreateForm, HostRoutesView, FirewallPane, DiagnosePane, HostDnsView } from './host-net.js'
-import { CapabilityPane, AlertsCard, AuthzCard, TrashPane, ActivityPane, TerminalPane } from './ops.js'
+import { HostInterfacesView, HostRoutesView, FirewallPane, DiagnosePane, HostDnsView } from './host-net.js'
+import { CapabilityPane, ActivityPane, TerminalPane } from './ops.js'
 import { SecretsPane, PodsPane, QuadletPane, ProjectsPane, ImagesPane, VolumesPane } from './podman.js'
-import { SnapshotsPane, LxcCloneCard, MountsPane, LxcImagesPane, LxcStoragePane, LxcBackupPane } from './lxc.js'
-import { LimitsCard, ContainerMore, ContainerRaw, LogsPane, PodmanConfigPane, ConfigPane, ContainerDiagnosePane, ContainerFilesPane } from './container-config.js'
+import { LxcCloneCard, LxcImagesPane, LxcStoragePane, LxcBackupPane } from './lxc.js'
+import { LimitsCard, ContainerMore, LogsPane, PodmanConfigPane, LxcConfigShell, ContainerDiagnosePane, ContainerFilesPane } from './container-config.js'
 import { CreateContainerForm, NetworkCreateForm } from './forms.js'
 
 /* ───────────────────────── 面板 ───────────────────────── */

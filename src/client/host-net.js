@@ -1,7 +1,7 @@
 import React from 'react'
 import { h, jget, jpost } from './runtime.js'
-import { sizeText, bondOption, linesOf, draftFromConnection, patchFromDraft } from './format.js'
-import { Dot, field, fieldWide, sec, linesBox } from './ui.js'
+import { sizeText, linesOf, draftFromConnection, patchFromDraft, downloadText } from './format.js'
+import { Dot, field } from './ui.js'
 
 export function ConnectionEditor({ name, busy, run, onClose }) {
   const [state, setState] = React.useState({ loading: true, error: null, data: null })

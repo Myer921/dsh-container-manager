@@ -1,16 +1,13 @@
 import test from 'node:test'
-import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+
+import { readClientSource } from './helpers/client-source.mjs'
 
 /**
  * 层级回归：新建容器、宿主网络是「整台机器」的事，
  * 挂在单个容器的 tab 条里会让人以为是在这个容器里新建什么。
  */
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const CLIENT = readClientSource()
 
 function slice(from, to) {

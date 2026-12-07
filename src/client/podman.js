@@ -1,7 +1,7 @@
 import React from 'react'
-import { h, jget, jpost } from './runtime.js'
-import { sizeText, stateTone, stateLabel, copyText } from './format.js'
-import { Dot, field, planBlock } from './ui.js'
+import { h, jget, jpost, t } from './runtime.js'
+import { formatBytesShort } from './format.js'
+import { Dot, field } from './ui.js'
 
 /* ───────────────────── v0.3.0：项目视图（compose） ───────────────────── */
 
