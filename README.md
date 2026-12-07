@@ -597,7 +597,7 @@ lib/
   drivers/
     podman.js    本机 / ssh Podman
     lxc.js       经 root helper 的 unix socket
-src/client.template.js  浏览器半源码模板（React.createElement，无 JSX）
+src/client/             浏览器半模块源码（ESM + React.createElement，由 esbuild 打包）
 src/client.css          面板样式源文件
 src/client-messages.json 界面英文文案映射
 client.js               构建产物（由 npm run build:client 生成）
