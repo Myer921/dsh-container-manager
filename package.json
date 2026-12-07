@@ -19,7 +19,6 @@
     "locale/*.json",
     "cordis.patch.yml",
     "dsh-plugin.json",
-    "README.md",
     "helper",
     "docs",
     "scripts",
@@ -39,13 +38,15 @@
     "react-dom": "18.3.1"
   },
   "engines": {
-    "dsh": ">=0.2.0"
+    "dsh": ">=0.2.0",
+    "node": ">=20.0.0"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "selfcheck": "node scripts/selfcheck.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "check:client": "node scripts/build-client.mjs --check"
+    "check:client": "node scripts/build-client.mjs --check",
+    "prepack": "npm run check:client"
   },
   "os": [
     "linux"
