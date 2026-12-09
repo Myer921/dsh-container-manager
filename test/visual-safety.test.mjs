@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,7 +19,7 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 const CSS = readFileSync(join(ROOT, 'src/client.css'), 'utf8')
 
 function slice(from, to) {
@@ -90,7 +91,7 @@ test('Meter 的阈值是 75 / 90，且刻度可选', () => {
   assert.match(block, /value >= 75/)
   assert.match(block, /Number\(tick\) > 0 && Number\(tick\) < 100/)
   // 没有第二阈值时不能画刻度：画在 100% 位置是装饰
-  assert.match(block, /: null\n      return h\('div', props/)
+  assert.match(block, /: null\n\s*return h\('div', props/)
 })
 
 test('端口映射拆成结构化胶囊，不再是整行字符串', () => {
@@ -211,7 +212,9 @@ test('写死的深空配色不许回来', () => {
 
 test('明暗两套都在，只有暗色才发光', () => {
   assert.match(CSS, /body\[data-ds-dark-theme\] \[data-cm-page\]\{/, '暗色分支要挂在 body 属性上')
-  const dark = slice('body[data-ds-dark-theme] [data-cm-page]{', '/* ── 顶栏 ── */')
+  const darkStart = CSS.indexOf('body[data-ds-dark-theme] [data-cm-page]{')
+  const darkEnd = CSS.indexOf('/* ── 顶栏 ── */', darkStart)
+  const dark = CSS.slice(darkStart, darkEnd)
   assert.match(dark, /--cm-accent:var\(--dsw-static-blue-400/, '暗色强调色用 DSH 静态蓝 400')
   assert.match(dark, /--cm-canvas-glow:radial-gradient/, '暗色才铺环境光')
   assert.match(dark, /--cm-glow-accent:0 0 12px/, '暗色才发光')

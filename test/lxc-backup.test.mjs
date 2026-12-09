@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -18,7 +19,7 @@ import { createJobStore } from '../lib/jobs.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const API = readFileSync(join(ROOT, 'lib/api.js'), 'utf8')
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 const HELPER = readFileSync(join(ROOT, 'helper/dsh-lxcd.mjs'), 'utf8')
 
 function temp(name) {

@@ -14,19 +14,10 @@
 
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-
-process.env.DSH_CM_DIR = mkdtempSync(join(tmpdir(), 'cm-lxc-smoke-'))
-
-const { PREFIX, createApi } = await import('../lib/api.js')
-const { createActions } = await import('../lib/actions.js')
-const { createAudit } = await import('../lib/audit.js')
-const { createConfigStore, paths } = await import('../lib/config.js')
-const { createNodeRegistry } = await import('../lib/nodes.js')
-const { createPendingStore } = await import('../lib/pending.js')
 
 const NAME = process.env.CM_LXC_NAME || 'cm-smoke-lxc'
 const NODE = 'local-lxc'
@@ -36,6 +27,16 @@ if (!NAME.startsWith('cm-smoke')) {
   console.error('拒绝执行：容器名必须以 cm-smoke 开头，避免误伤真实容器。')
   process.exit(1)
 }
+
+const tempDir = mkdtempSync(join(tmpdir(), 'cm-lxc-smoke-'))
+process.env.DSH_CM_DIR = tempDir
+
+const { PREFIX, createApi } = await import('../lib/api.js')
+const { createActions } = await import('../lib/actions.js')
+const { createAudit } = await import('../lib/audit.js')
+const { createConfigStore, paths } = await import('../lib/config.js')
+const { createNodeRegistry } = await import('../lib/nodes.js')
+const { createPendingStore } = await import('../lib/pending.js')
 
 const run = promisify(execFile)
 
@@ -51,7 +52,10 @@ const api = createApi({
   pendings,
   actions,
   audit,
-  verify: () => ({ ok: true }),
+  verify: (req) => ({
+    ok: true,
+    principal: { kind: req.headers['x-cm-principal'] === 'non-owner' ? 'remote' : 'owner' },
+  }),
   helperHint: () => 'sudo bash helper/install-helper.sh',
 })
 
@@ -91,7 +95,7 @@ function check(label, condition, detail) {
 
 async function rootRead(path) {
   try {
-    const { stdout } = await run('sudo', ['-n', 'cat', path], { timeoutMs: 15000 })
+    const { stdout } = await run('sudo', ['-n', 'cat', path], { timeout: 15000 })
     return stdout
   } catch (error) {
     return null
@@ -100,7 +104,7 @@ async function rootRead(path) {
 
 async function rootExists(path) {
   try {
-    await run('sudo', ['-n', 'test', '-e', path], { timeoutMs: 15000 })
+    await run('sudo', ['-n', 'test', '-e', path], { timeout: 15000 })
     return true
   } catch {
     return false
@@ -109,7 +113,7 @@ async function rootExists(path) {
 
 async function rootList(dir) {
   try {
-    const { stdout } = await run('sudo', ['-n', 'ls', '-1', dir], { timeoutMs: 15000 })
+    const { stdout } = await run('sudo', ['-n', 'ls', '-1', dir], { timeout: 15000 })
     return stdout.split('\n').map(line => line.trim()).filter(Boolean)
   } catch {
     return []
@@ -153,7 +157,8 @@ try {
   check('容器配置存在（已经手工建好）', existedBefore, configPath)
   if (!existedBefore) {
     console.log('\n没有这个容器。先跑：sudo lxc-create -n ' + NAME + ' -t download -- -d alpine -r 3.22 -a arm64')
-    process.exit(1)
+    created = true
+    throw new Error('缺少测试容器：' + NAME)
   }
 
   const health = await call('GET', '/health')
@@ -197,10 +202,10 @@ try {
 
   const denied = await fetch(base + '/actions/confirm', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-cm-request': '1' },
+    headers: { 'content-type': 'application/json', 'x-cm-request': '1', 'x-cm-principal': 'non-owner' },
     body: JSON.stringify({ token }),
   })
-  check('不带 panel principal 的确认被拒', denied.status === 403, 'HTTP ' + denied.status)
+  check('非 owner 身份的确认被拒', denied.status === 403, 'HTTP ' + denied.status)
 
   const confirmed = await call('POST', '/actions/confirm', { token })
   check('面板确认后执行成功', confirmed.body?.data?.status === 'done', 'HTTP ' + confirmed.status + ' ' + String(confirmed.body?.data?.status ?? JSON.stringify(confirmed.body)))
@@ -259,16 +264,17 @@ try {
   if (!created) {
     console.log('\n[清理] 中途失败，尝试用 sudo lxc-destroy 收尾…')
     try {
-      await run('sudo', ['-n', 'lxc-stop', '-n', NAME, '-k'], { timeoutMs: 30000 })
+      await run('sudo', ['-n', 'lxc-stop', '-n', NAME, '-k'], { timeout: 30000 })
     } catch { /* 没在跑就算了 */ }
     try {
-      await run('sudo', ['-n', 'lxc-destroy', '-n', NAME], { timeoutMs: 60000 })
+      await run('sudo', ['-n', 'lxc-destroy', '-n', NAME], { timeout: 60000 })
       console.log('  已清理。')
     } catch (error) {
       console.log('  清理失败（可能需要手动处理）：' + String(error?.stderr ?? error?.message ?? error))
     }
   }
   server.close()
+  rmSync(tempDir, { recursive: true, force: true })
 }
 
 console.log('')

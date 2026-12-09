@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 const HELPER = readFileSync(join(ROOT, 'helper/dsh-lxcd.mjs'), 'utf8')
 const API = readFileSync(join(ROOT, 'lib/api.js'), 'utf8')
 const ACTIONS = readFileSync(join(ROOT, 'lib/actions.js'), 'utf8')
@@ -27,7 +28,7 @@ test('顶部四段：Podman / LXC / 宿主网络 / 活动', () => {
   }
   // 「项目」不再是顶级导航，它成了 Podman 页的子 tab —— 只检查 VIEWS 自己那一块，
   // 别用固定长度的窗口去盯（挪动代码后窗口会吃到下面的 PODMAN_TABS）
-  const viewsBlock = CLIENT.match(/const VIEWS = \[([\s\S]*?)\n    \]/)
+  const viewsBlock = CLIENT.match(/const VIEWS = \[([\s\S]*?)\n\s*\]/)
   assert.ok(viewsBlock, '找不到 VIEWS 数组')
   assert.ok(!viewsBlock[1].includes("'projects'"), '「项目」不该是顶级导航')
   assert.ok(viewsBlock[1].includes("'podman'") && viewsBlock[1].includes("'lxc'"), 'VIEWS 里该有 podman/lxc')

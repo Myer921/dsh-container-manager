@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -10,17 +11,16 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 function cssBlock() {
   return readFileSync(join(ROOT, 'src/client.css'), 'utf8')
 }
 
 function pane() {
-  const start = CLIENT.indexOf('    function TerminalPane({ nodeId, name }) {')
+  const start = CLIENT.indexOf('export function TerminalPane({ nodeId, name }) {')
   assert.ok(start >= 0, '找不到 TerminalPane')
-  const end = CLIENT.indexOf('\n    function ', start + 10)
-  assert.ok(end > start, 'TerminalPane 后面应还有别的函数')
-  return CLIENT.slice(start, end)
+  const end = CLIENT.indexOf('\nexport function ', start + 10)
+  return end > start ? CLIENT.slice(start, end) : CLIENT.slice(start)
 }
 
 test('字号可调且落在合理区间，默认 13', () => {

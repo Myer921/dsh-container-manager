@@ -28,6 +28,7 @@ import {
   parseWgDump,
   readWireguardPeers,
   readConnection,
+  restoreConnection,
   setConnectionState,
 } from '../lib/net.js'
 
@@ -623,17 +624,30 @@ test('parseNeighbors：状态数组拼成文本', () => {
   assert.equal(rows[1].mac, '')
 })
 
-test('parseWgDump：接口行跳过，对端逐行解析', () => {
+test('parseWgDump：接口行跳过，对端逐行解析并打码 presharedKey', () => {
   const peers = parseWgDump([
     'privkey\tpubkey\t51820\toff',
     'PEER1\t(none)\t198.51.100.79:51820\t198.51.100.0/24,203.0.113.0/24\t1795250615\t449308\t1663252\t25',
+    'PEER2\tSECRET_PSK_VALUE\t(none)\t198.51.100.2/32\t0\t0\t0\t0',
   ].join('\n'))
-  assert.equal(peers.length, 1)
+  assert.equal(peers.length, 2)
   assert.equal(peers[0].publicKey, 'PEER1')
+  assert.equal(peers[0].presharedKey, '')
   assert.equal(peers[0].endpoint, '198.51.100.79:51820')
   assert.deepEqual(peers[0].allowedIps, ['198.51.100.0/24', '203.0.113.0/24'])
   assert.equal(peers[0].rxBytes, 449308)
   assert.equal(peers[0].persistentKeepalive, 25)
+  assert.equal(peers[1].presharedKey, '<hidden>')
+})
+
+test('backupConnection 与 restoreConnection 拒绝路径穿越连接名', async () => {
+  let calls = 0
+  const exec = async () => { calls += 1; return { code: 0, stdout: 'x', stderr: '' } }
+  for (const bad of ['../shadow', 'a/b', 'a\\b', 'eth0\0', '']) {
+    assert.equal(await backupConnection(bad, { exec }), null)
+    assert.equal(await restoreConnection(bad, '/tmp/backup.nmconnection', { exec }), false)
+  }
+  assert.equal(calls, 0)
 })
 
 test('readWireguardPeers：wg 不在或失败时如实说', async () => {

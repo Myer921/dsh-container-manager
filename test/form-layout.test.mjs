@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readClientSource } from './helpers/client-source.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,7 +13,7 @@ import { fileURLToPath } from 'node:url'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'src/client.template.js'), 'utf8')
+const CLIENT = readClientSource()
 const CSS = readFileSync(join(ROOT, 'src/client.css'), 'utf8')
 
 test('表单网格有合理的列宽与宽度上限', () => {

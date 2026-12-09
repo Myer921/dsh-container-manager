@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+
+import { readClientSource } from './helpers/client-source.mjs'
 
 /**
  * LXC 页三件事：
@@ -12,8 +11,7 @@ import { fileURLToPath } from 'node:url'
  *    桥接要自建这件事写成正文说明
  */
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 test('新建表单只列当前页那一类节点', () => {
   assert.match(CLIENT, /const pageKind = view === 'lxc' \? 'lxc' : 'podman'/)
@@ -28,7 +26,7 @@ test('新建默认网桥固定 lxcbr0，不再回落到第一块网桥', () => {
 
 test('跳转辅助函数必须定义在 Panel 内部（否则 setter 取不到）', () => {
   const panelStart = CLIENT.indexOf('function Panel() {')
-  const panelEnd = CLIENT.indexOf('function expiryText', panelStart)
+  const panelEnd = CLIENT.indexOf('\n}\n', panelStart)
   assert.ok(panelStart > 0 && panelEnd > panelStart, '没找到 Panel 的起止位置')
 
   for (const name of ['function startCreate()', 'function openNodeNetworks(node)']) {

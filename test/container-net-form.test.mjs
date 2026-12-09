@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+
+import { readClientSource } from './helpers/client-source.mjs'
 
 /**
  * 已建容器的网络：以前只有一个 JSON 输入框，要懂 lxc.net.* 的字段名才能改。
@@ -10,8 +9,7 @@ import { fileURLToPath } from 'node:url'
  * 后端接口没变：POST /containers/:node/:name/network，body { nics, restart }，走 pending。
  */
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 test('容器网络编辑有表单：网桥 / IPv4 / IPv6', () => {
   assert.match(CLIENT, /'网络与地址'/)

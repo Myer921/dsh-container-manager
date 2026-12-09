@@ -282,8 +282,7 @@ NoNewPrivileges=no
 - **LXC 的 `direct` 传输**（用 `sudo lxc-*` 直连，绕过 helper）：helper 已经覆盖同一批能力，
   再写一套 `lxc-ls`/`lxc-info` 输出解析等于把已经踩过的坑重踩一遍，而且没有额外收益。
   真要做得先把「helper 挂了但 sudo 还在」当成真实场景再说 —— 现在不是。
-- **容器内 exec**：`allowExec` 配置项和工具位都留了，但「在别人容器里跑命令」的权限模型
-  值得单独一轮设计，不该顺手做掉。
+- **容器内 exec**：终端已走独立 WebSocket 通道，AI 侧不提供任意命令执行工具，未保留冗余配置键。
 - **多节点并发探测**：现在 `snapshot` 是串行 `Promise.all`，节点多了会慢。
   三个节点以内够用，再加再说。
 ---
@@ -484,14 +483,12 @@ btrfs / zfs 才能真 CoW，这台没有 —— 不假装有。
 | POST | `/volumes/delete` | 是 |
 | GET | `/static/:name` | —（只服务 vendor/） |
 
-### 前端为什么不用 JSX
+### 前端模块组织与构建
 
-浏览器半走 `window.__ModuleLoader__.load({ id, factory })`，拿到的只有
-`React.createElement`。DSH 的客户端构建不经过 Babel，写 `<div/>` 就是语法错误。
-所以 `client.js` 里全是 `h('div', {...}, ...)` —— 长，但没有构建期依赖。
+浏览器半最终产物仍通过 `window.__ModuleLoader__.load({ id, factory })` 自注册，`react` 保持外置由宿主注入。
+源码按领域拆分为 `src/client/` 下的纯 ESM 模块，由 `scripts/build-client.mjs` 调用 `esbuild` 打包为确定性的单文件 `client.js`（固定 ES2022 浏览器目标与 UTF-8 编码）。
 
-代价是可读性。缓解手段是把每个视图拆成一个 `function XxxView()`，
-列表渲染统一用 `h(Component, props)`，不用内联三元堆嵌套。
+模块内部保持 `h(...)`（封装 `React.createElement` 与自动文案翻译）而非 JSX，使 `node --test` 可以零转译直接 `import` 前端模块进行单元测试，同时将构建依赖收敛到单个 `esbuild`。
 
 ## 11. v0.13.0：权限、备份与恢复闭环
 

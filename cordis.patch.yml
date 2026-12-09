@@ -9,5 +9,3 @@
         confirmRequired: true
         # 待确认单的有效期（秒）。
         confirmTtlSeconds: 600
-        # 是否允许在容器里执行命令（AI 工具不提供 exec；面板也不开放）。
-        allowExec: false

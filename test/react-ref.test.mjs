@@ -14,9 +14,12 @@ import { fileURLToPath } from 'node:url'
  * 渲染一遍：渲染期任何未定义变量都会当场炸出来。
  */
 
+import { readClientSource } from './helpers/client-source.mjs'
+import { TerminalPane } from '../src/client/ops.js'
+
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const PROFILE_ROOT = process.env.CM_PROFILE_ROOT || '/home/icecat/.dsh-next/profiles/web'
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8')
+const CLIENT = readClientSource()
 
 const selfRequire = createRequire(import.meta.url)
 let React
@@ -28,16 +31,6 @@ try {
   const fallback = createRequire(join(PROFILE_ROOT, 'package.json'))
   React = fallback('react')
   ;({ renderToStaticMarkup } = fallback('react-dom/server'))
-}
-
-/** 从 client.js 里把某个顶层函数整段抠出来。 */
-function extractFunction(name) {
-  const marker = '    function ' + name + '('
-  const start = CLIENT.indexOf(marker)
-  assert.ok(start >= 0, 'client.js 里找不到函数 ' + name)
-  const next = CLIENT.indexOf('\n    function ', start + marker.length)
-  assert.ok(next > start, name + ' 后面没有别的函数，抽不出来')
-  return CLIENT.slice(start, next)
 }
 
 test('react-dom 客户端里确实有字符串 ref 的 #290 校验', () => {
@@ -58,10 +51,6 @@ test('react-dom 客户端里确实有字符串 ref 的 #290 校验', () => {
 })
 
 test('TerminalPane 能真的渲染出来，函数体里没有未定义变量', () => {
-  const source = extractFunction('TerminalPane')
-  // 只依赖 React 与 h；socket / xterm 全在 effect 里，SSR 不会执行。
-  const factory = new Function('React', 'h', source + '\nreturn TerminalPane')
-  const TerminalPane = factory(React, React.createElement)
   const html = renderToStaticMarkup(React.createElement(TerminalPane, {
     nodeId: 'local-podman',
     name: 'catstar-next-smokeping',

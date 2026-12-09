@@ -8,13 +8,14 @@
 
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-process.env.DSH_CM_DIR = mkdtempSync(join(tmpdir(), 'cm-writetest-'))
+const tempDir = mkdtempSync(join(tmpdir(), 'cm-writetest-'))
+process.env.DSH_CM_DIR = tempDir
 
 const { PREFIX, createApi } = await import('../lib/api.js')
 const { createActions } = await import('../lib/actions.js')
@@ -41,7 +42,10 @@ const api = createApi({
   pendings,
   actions,
   audit,
-  verify: () => ({ ok: true }),
+  verify: (req) => ({
+    ok: true,
+    principal: { kind: req.headers['x-cm-principal'] === 'non-owner' ? 'remote' : 'owner' },
+  }),
   helperHint,
   info: { name: 'dsh-container-manager', version: createRequire(import.meta.url)('../package.json').version },
 })
@@ -89,7 +93,7 @@ try {
 
   console.log('[create via panel API]')
   // 走面板那条路（POST /containers），而不是直接调 registry —— 要验的是用户点按钮时发生的事。
-  const createResult = await request('/containers', {
+  let createResult = await request('/containers', {
     method: 'POST',
     body: {
       node: NODE,
@@ -101,9 +105,16 @@ try {
       restart: 'no',
     },
   })
+  if (createResult.status === 200 && createResult.body?.data?.status === 'pending' && createResult.body?.data?.token) {
+    createResult = await request('/actions/confirm', {
+      method: 'POST',
+      body: { token: createResult.body.data.token },
+    })
+  }
+  const createdName = createResult.body?.data?.created?.name ?? createResult.body?.data?.result?.created?.name
   check(
     'POST /containers 创建成功',
-    createResult.status === 200 && createResult.body?.data?.created?.name === NAME,
+    createResult.status === 200 && createdName === NAME,
     'HTTP ' + createResult.status + ' ' + JSON.stringify(createResult.body?.data ?? createResult.body?.error).slice(0, 200),
   )
 
@@ -158,8 +169,12 @@ try {
   check('待确认队列里能看到它', (pendingList.body?.data ?? []).some(item => item.token === token), (pendingList.body?.data ?? []).length + ' 条')
 
   console.log('\n[confirm]')
-  const badConfirm = await request('/actions/confirm', { method: 'POST', body: { token } })
-  check('没有 panel principal 的确认被拒', badConfirm.status === 403, 'HTTP ' + badConfirm.status)
+  const badConfirm = await request('/actions/confirm', {
+    method: 'POST',
+    headers: { 'x-cm-principal': 'non-owner' },
+    body: { token },
+  })
+  check('非 owner 身份的确认被拒', badConfirm.status === 403, 'HTTP ' + badConfirm.status)
 
   const confirmed = await request('/actions/confirm', {
     method: 'POST',
@@ -185,6 +200,7 @@ try {
 } finally {
   await cleanup()
   await new Promise(resolve => server.close(resolve))
+  rmSync(tempDir, { recursive: true, force: true })
 }
 
 console.log('')
