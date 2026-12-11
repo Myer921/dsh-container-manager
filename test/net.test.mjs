@@ -13,6 +13,7 @@ import {
   parseAddrJson,
   parseConnectionFields,
   parseNmcliConnections,
+  parseNftRuleset,
   parseNftTables,
   parseResolvConf,
   parseRouteJson,
@@ -177,6 +178,150 @@ test('parseNftTables：表 / 链数 / 谁在管', () => {
   assert.equal(tables[0].managedBy, '')
 })
 
+test('parseNftRuleset：完整解析表/基础链/策略/计数/集合/来源分类与 Hook 总览', () => {
+  const sample = [
+    'table ip filter {',
+    '\tchain ts-input {',
+    '\t\tiifname "tailscale0" counter packets 10 bytes 1000 accept',
+    '\t\tip saddr 198.51.100.0/24 iifname != "tailscale0" counter packets 12 bytes 1200 drop',
+    '\t}',
+    '\tchain INPUT {',
+    '\t\ttype filter hook input priority filter; policy accept;',
+    '\t\tcounter packets 500 bytes 90000 jump ts-input',
+    '\t}',
+    '}',
+    'table inet netavark {',
+    '\tchain PREROUTING {',
+    '\t\ttype nat hook prerouting priority dstnat; policy accept;',
+    '\t\tfib daddr type local jump NETAVARK-HOSTPORT-DNAT',
+    '\t}',
+    '\tchain NETAVARK-HOSTPORT-DNAT {',
+    '\t\tip daddr 127.0.0.1 tcp dport 8080 dnat ip to 192.0.2.3:8080',
+    '\t}',
+    '}',
+    'table inet filter {',
+    '\tset blocked_cidrs {',
+    '\t\ttype ipv4_addr',
+    '\t\tflags interval',
+    '\t\telements = { 192.0.2.0/24, 198.51.100.0/24,',
+    '\t\t\t     203.0.113.0/24 }',
+    '\t}',
+    '\tchain input {',
+    '\t\ttype filter hook input priority filter; policy drop;',
+    '\t\tct state { established, related } accept',
+    '\t\ttcp dport 22 accept',
+    '\t}',
+    '\tchain output {',
+    '\t\ttype filter hook output priority filter; policy accept;',
+    '\t\ttcp dport 25 log prefix "OUTBOUND_DROP: " counter packets 240 bytes 19200 drop',
+    '\t}',
+    '}',
+    '# Warning: table ip filter is managed by iptables-nft, do not touch!',
+  ].join('\n')
+
+  const parsed = parseNftRuleset(sample)
+  assert.equal(parsed.summary.tableCount, 3)
+  assert.equal(parsed.summary.chainCount, 6)
+  assert.equal(parsed.summary.baseChainCount, 4)
+  assert.equal(parsed.summary.setCount, 1)
+  assert.equal(parsed.summary.dnatCount, 1)
+
+  const ipFilter = parsed.tables.find(t => t.family === 'ip' && t.name === 'filter')
+  assert.equal(ipFilter.owner, 'tailscale')
+  assert.equal(ipFilter.managedBy, 'iptables-nft, do not touch!')
+
+  const netavark = parsed.tables.find(t => t.name === 'netavark')
+  assert.equal(netavark.owner, 'podman')
+  assert.equal(netavark.chains[1].rules[0].verdict, 'dnat')
+
+  const inetFilter = parsed.tables.find(t => t.family === 'inet' && t.name === 'filter')
+  assert.equal(inetFilter.owner, 'host')
+  assert.equal(inetFilter.sets[0].name, 'blocked_cidrs')
+  assert.equal(inetFilter.sets[0].elementCount, 3)
+  assert.deepEqual(inetFilter.sets[0].elements, ['192.0.2.0/24', '198.51.100.0/24', '203.0.113.0/24'])
+
+  // Hook 顺序：prerouting 在 input 之前；input 汇总识别出 policy drop
+  assert.deepEqual(parsed.summary.hooks.map(h => h.hook), ['prerouting', 'input', 'output'])
+  const inputHook = parsed.summary.hooks.find(h => h.hook === 'input')
+  assert.equal(inputHook.hasDropPolicy, true)
+  assert.equal(inputHook.chains.length, 2)
+
+  // 活跃拦截命中按 packets 降序
+  assert.equal(parsed.summary.dropHits.length, 2)
+  assert.equal(parsed.summary.dropHits[0].packets, 240)
+  assert.equal(parsed.summary.dropHits[0].logPrefix, 'OUTBOUND_DROP:')
+  assert.equal(parsed.summary.dropHits[1].packets, 12)
+
+  // 空输入与垃圾文本不崩溃
+  const empty = parseNftRuleset('')
+  assert.equal(empty.summary.tableCount, 0)
+  assert.deepEqual(empty.summary.hooks, [])
+})
+
+test('parseNftRuleset：处理 stderr 托管告警、多行 vmap、转义引号、单行基础链、@集合防误判、typeof 与 flowtable', () => {
+  const stdout = [
+    'table ip mangle {',
+    '\tchain PREROUTING {',
+    '\t\ttype filter hook prerouting priority mangle; policy accept;',
+    '\t\txt match "conntrack" counter packets 10 bytes 600 xt target "CONNMARK"',
+    '\t}',
+    '}',
+    'table inet edge {',
+    '\tflowtable fastpath {',
+    '\t\thook ingress priority 0; devices = { eth0, eth1 };',
+    '\t}',
+    '\tset dyn_ports {',
+    '\t\ttypeof ip saddr . tcp dport',
+    '\t\telements = { 192.0.2.1 . 80, 192.0.2.2 . 443 }',
+    '\t}',
+    '\tchain c_inline { type filter hook input priority filter - 10; policy drop; }',
+    '\tchain prerouting {',
+    '\t\ttype filter hook prerouting priority raw - 10; policy accept;',
+    '\t\ttcp dport vmap {',
+    '\t\t\t22 : accept,',
+    '\t\t\t80 : jump http_in,',
+    '\t\t\t443 : drop',
+    '\t\t}',
+    '\t\tiifname "eth0" log prefix "SSH \\"DROP\\" {test}: " comment "allow \\"quotes\\" and \\\\" counter packets 5 bytes 300 accept # trailing { comment',
+    '\t\tip daddr @dnat accept',
+    '\t\tip saddr @drop jump dnat_helper',
+    '\t\tip protocol { tcp, udp } flow add @fastpath',
+    '\t}',
+    '}',
+  ].join('\n')
+  const stderr = '# Warning: table ip mangle is managed by iptables-nft, do not touch!\n'
+
+  const parsed = parseNftRuleset(stdout, stderr)
+  const mangle = parsed.tables.find(t => t.family === 'ip' && t.name === 'mangle')
+  assert.equal(mangle.managedBy, 'iptables-nft, do not touch!')
+  assert.equal(mangle.chains[0].rules[0].verdict, 'mark')
+
+  const edge = parsed.tables.find(t => t.name === 'edge')
+  assert.equal(edge.flowtables.length, 1)
+  assert.deepEqual(edge.flowtables[0], { name: 'fastpath', hook: 'ingress', priority: '0', devices: ['eth0', 'eth1'] })
+  assert.equal(edge.sets[0].type, 'typeof ip saddr . tcp dport')
+
+  const inlineChain = edge.chains.find(c => c.name === 'c_inline')
+  assert.equal(inlineChain.isBase, true)
+  assert.equal(inlineChain.hook, 'input')
+  assert.equal(inlineChain.priority, 'filter - 10')
+  assert.equal(inlineChain.policy, 'drop')
+
+  const pre = edge.chains.find(c => c.name === 'prerouting')
+  assert.equal(pre.rules[0].verdict, 'vmap')
+  assert.equal(pre.rules[0].jumpTarget, '')
+  assert.equal(pre.rules[1].verdict, 'accept')
+  assert.equal(pre.rules[1].logPrefix, 'SSH "DROP" {test}:')
+  assert.equal(pre.rules[1].comment, 'allow "quotes" and \\')
+  // @dnat / @drop 与 jump dnat_helper 不误判为 dnat 或 drop
+  assert.equal(pre.rules[2].verdict, 'accept')
+  assert.equal(pre.rules[3].verdict, 'jump')
+  assert.equal(pre.rules[3].jumpTarget, 'dnat_helper')
+  assert.equal(pre.rules[4].verdict, 'flow')
+  assert.equal(parsed.summary.dnatCount, 0)
+  assert.equal(parsed.summary.dropHits.length, 0)
+})
+
 test('parseConnectionFields：按下标对，空行也是空值', () => {
   const fields = parseConnectionFields([
     'Ethernet connection 1',
@@ -267,6 +412,20 @@ test('firewallSummary：成功时给表、失败时说清原因', async () => {
 
   const missing = await firewallSummary({ exec: fakeExec({}) })
   assert.equal(missing.ok, false)
+
+  const withStderr = await firewallSummary({
+    exec: fakeExec({
+      'nft list ruleset': {
+        code: 0,
+        stdout: 'table ip filter {\n\tchain INPUT {\n\t\ttype filter hook input priority filter; policy accept;\n\t}\n}\n',
+        stderr: '# Warning: table ip filter is managed by iptables-nft, do not touch!\n',
+      },
+    }),
+  })
+  assert.equal(withStderr.ok, true)
+  assert.equal(withStderr.rawTruncated, false)
+  assert.equal(withStderr.tables[0].managedBy, 'iptables-nft, do not touch!')
+  assert.equal(withStderr.ruleset.tables[0].managedBy, 'iptables-nft, do not touch!')
 
   const slow = await firewallSummary({ exec: fakeExec({ 'nft list ruleset': { timedOut: true, code: null } }) })
   assert.equal(slow.ok, false)
