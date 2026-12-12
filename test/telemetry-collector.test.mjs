@@ -703,3 +703,126 @@ test('磁盘占用率按非 root 可用总容量计算（对齐 POSIX/GNU df 口
   assert.equal(reservedDisk.availableBytes, 0)
   assert.equal(reservedDisk.usedPercent, 0)
 })
+
+test('块设备 IO 截断前优先保留物理盘并按实时吞吐/忙碌度/在途与累计次数排序，全量维护基线', async () => {
+  let mono = 10_000
+  let tick = 0
+
+  const formatDiskstat = (major, minor, name, {
+    reads = 0,
+    sectorsRead = 0,
+    writes = 0,
+    sectorsWritten = 0,
+    inFlight = 0,
+    ioMs = 0,
+  }) => ` ${major} ${minor} ${name} ${reads} 0 ${sectorsRead} 0 ${writes} 0 ${sectorsWritten} 0 ${inFlight} ${ioMs} 0 0 0 0 0 0 0`
+
+  const buildDiskstats = () => {
+    tick += 1
+    const lines = []
+    for (let i = 0; i < 18; i += 1) {
+      const baseOps = 1000 + i * 100
+      let reads = baseOps
+      let sectorsRead = baseOps * 8
+      let writes = 500
+      let sectorsWritten = 4000
+      let inFlight = 0
+      let ioMs = 1000
+
+      if (tick === 2 && i === 0) {
+        // 第 1 次被截断出前 16 的 dm-0 在第 2 次产生高吞吐，验证基线未被丢弃
+        reads += 100
+        sectorsRead += 2000
+        writes += 50
+        sectorsWritten += 1000
+        ioMs += 500
+      } else if (tick === 2 && i === 1) {
+        // 无吞吐但有忙碌度
+        ioMs += 200
+      } else if (tick === 2 && i === 2) {
+        // 无吞吐无忙碌度但在途 IO 非零
+        inFlight = 4
+      } else if (tick === 3 && i === 0) {
+        // 保持第 2 次累计值不变（静默）
+        reads += 100
+        sectorsRead += 2000
+        writes += 50
+        sectorsWritten += 1000
+        ioMs += 500
+      } else if (tick === 3 && i === 1) {
+        ioMs += 200
+      } else if (tick === 3 && i === 17) {
+        // 模拟计数器回绕重置（rates 回到 null），验证 null 不输给空闲 0%
+        reads = 9999
+        sectorsRead = 100
+        writes = 1
+        sectorsWritten = 10
+        ioMs = 50
+      }
+      lines.push(formatDiskstat(253, i, `dm-${i}`, { reads, sectorsRead, writes, sectorsWritten, inFlight, ioMs }))
+    }
+
+    // nvme0n1 排在 18 个 dm-* 之后且累计次数远低于它们
+    if (tick === 1) {
+      lines.push(formatDiskstat(259, 0, 'nvme0n1', { reads: 10, sectorsRead: 80, writes: 5, sectorsWritten: 40, inFlight: 0, ioMs: 10 }))
+    } else if (tick === 2) {
+      lines.push(formatDiskstat(259, 0, 'nvme0n1', { reads: 20, sectorsRead: 280, writes: 10, sectorsWritten: 140, inFlight: 0, ioMs: 60 }))
+    } else {
+      lines.push(formatDiskstat(259, 0, 'nvme0n1', { reads: 20, sectorsRead: 280, writes: 10, sectorsWritten: 140, inFlight: 0, ioMs: 60 }))
+    }
+    return lines.join('\n') + '\n'
+  }
+
+  const env = createFakeKernelEnv({
+    files: {
+      '/proc/loadavg': '0.1 0.1 0.1 1/100 1\n',
+      '/proc/meminfo': 'MemTotal: 8000 kB\nMemAvailable: 4000 kB\n',
+      '/proc/self/mountinfo': '28 1 259:1 / / rw - ext4 /dev/nvme0n1p1 rw\n',
+      '/proc/diskstats': buildDiskstats,
+    },
+    statfsMap: {
+      '/': { bsize: 4096, blocks: 1000, bfree: 500, bavail: 500 },
+    },
+  })
+
+  const collector = createHostTelemetryCollector({
+    cacheTtlMs: 0,
+    minForceRefreshMs: 0,
+    nowMono: () => mono,
+    fsImpl: env.fsImpl,
+    osImpl: env.osImpl,
+    processImpl: env.processImpl,
+    v8Impl: env.v8Impl,
+  })
+
+  // 第 1 次（预热，速率均为 null）：nvme0n1 排在第 0 位，dm-* 按累计操作降序
+  const s1 = await collector.collect({ force: true })
+  assert.equal(s1.diskIo.length, 16)
+  assert.equal(s1.diskIo[0].name, 'nvme0n1')
+  assert.equal(s1.diskIo[0].readBytesPerSec, null)
+  assert.equal(s1.diskIo[1].name, 'dm-17')
+  assert.equal(s1.diskIo.some(row => row.name === 'dm-0'), false)
+
+  // 第 2 次（活跃 IO）：nvme0n1 仍在首位，原先被截断的 dm-0 保留了基线并凭最高吞吐排在第 1 位
+  mono += 2000
+  const s2 = await collector.collect({ force: true })
+  assert.equal(s2.diskIo.length, 16)
+  assert.equal(s2.diskIo[0].name, 'nvme0n1')
+  assert.equal(s2.diskIo[0].readBytesPerSec, 51_200)
+  assert.equal(s2.diskIo[1].name, 'dm-0')
+  assert.equal(s2.diskIo[1].readBytesPerSec, 512_000)
+  assert.equal(s2.diskIo[1].writeBytesPerSec, 256_000)
+  assert.equal(s2.diskIo[2].name, 'dm-1')
+  assert.equal(s2.diskIo[2].busyPercent, 10)
+  assert.equal(s2.diskIo[3].name, 'dm-2')
+  assert.equal(s2.diskIo[3].inFlight, 4)
+
+  // 第 3 次（静默与计数器重置）：nvme0n1 依旧首位不被挤出，计数器重置（rates=null）的 dm-17 不输给空闲 0% 设备
+  mono += 2000
+  const s3 = await collector.collect({ force: true })
+  assert.equal(s3.diskIo.length, 16)
+  assert.equal(s3.diskIo[0].name, 'nvme0n1')
+  assert.equal(s3.diskIo[0].readBytesPerSec, 0)
+  assert.equal(s3.diskIo[1].name, 'dm-17')
+  assert.equal(s3.diskIo[1].busyPercent, null)
+})
