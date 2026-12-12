@@ -539,13 +539,13 @@ test('采集器发现无 IP 的 sysfs 网卡、以 IFF_UP 识别隧道口、跳�
   assert.equal(s2.cpu.usagePercent, 30)
   assert.equal(s2.cpu.perCorePercent, null)
 
-  // 无 IP 的 eth1 被发现，且 wg0 以 IFF_UP 判为 linkUp=true 并排在 down 的 eth1 前面
+  // 无 IP 的 eth1 被发现，wg0 保留在宿主接口列表并排在 down 的 eth1 前面，但主网卡聚合吞吐排除隧道口不双计
   const netNames = s2.network.map(n => n.name)
   assert.deepEqual(netNames, ['eth0', 'wg0', 'eth1'])
   assert.equal(s2.network.find(n => n.name === 'wg0').linkUp, true)
   assert.equal(s2.network.find(n => n.name === 'eth1').linkUp, false)
-  assert.equal(s2.networkSummary.primaryCount, 3)
-  assert.equal(s2.networkSummary.activePrimaryCount, 2)
+  assert.equal(s2.networkSummary.primaryCount, 2)
+  assert.equal(s2.networkSummary.activePrimaryCount, 1)
 
   // disabled 热区被跳过
   assert.equal(s1.thermals.length, 1)
@@ -825,4 +825,204 @@ test('块设备 IO 截断前优先保留物理盘并按实时吞吐/忙碌度/�
   assert.equal(s3.diskIo[0].readBytesPerSec, 0)
   assert.equal(s3.diskIo[1].name, 'dm-17')
   assert.equal(s3.diskIo[1].busyPercent, null)
+})
+
+test('网卡聚合吞吐按 Linux sysfs 拓扑只加总底层硬件口，排除自定义隧道、网桥、聚合与 VLAN 的重复计数', async () => {
+  let mono = 10_000
+  let tick = 0
+  const env = createFakeKernelEnv({
+    files: {
+      '/proc/loadavg': '0.1 0.1 0.1 1/100 1\n',
+      '/proc/meminfo': 'MemTotal: 8000 kB\nMemAvailable: 4000 kB\n',
+      '/proc/self/mountinfo': '28 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n',
+      // 底层物理口 eth0：有 device、无 lower_*
+      '/sys/class/net/eth0/operstate': 'up\n',
+      '/sys/class/net/eth0/type': '1\n',
+      '/sys/class/net/eth0/statistics/rx_bytes': () => String(tick === 1 ? 10_000 : 20_000),
+      '/sys/class/net/eth0/statistics/tx_bytes': () => String(tick === 1 ? 5_000 : 11_000),
+      // 任意自定义名称的 WireGuard 隧道：无 device、type=65534 (ARPHRD_NONE)
+      '/sys/class/net/mesh-uplink/operstate': 'unknown\n',
+      '/sys/class/net/mesh-uplink/flags': '0x91\n',
+      '/sys/class/net/mesh-uplink/type': '65534\n',
+      '/sys/class/net/mesh-uplink/statistics/rx_bytes': () => String(tick === 1 ? 10_000 : 19_000),
+      '/sys/class/net/mesh-uplink/statistics/tx_bytes': () => String(tick === 1 ? 5_000 : 10_000),
+      // 任意自定义名称的宿主机网桥：无 device、有 lower_eth0
+      '/sys/class/net/lan-bridge/operstate': 'up\n',
+      '/sys/class/net/lan-bridge/type': '1\n',
+      '/sys/class/net/lan-bridge/statistics/rx_bytes': () => String(tick === 1 ? 10_000 : 20_000),
+      '/sys/class/net/lan-bridge/statistics/tx_bytes': () => String(tick === 1 ? 5_000 : 11_000),
+      // 物理蜂窝调制解调器 wwan0：有 device、无 lower_*、type=65534 (raw-ip)，仍应计为硬件口
+      '/sys/class/net/wwan0/operstate': 'up\n',
+      '/sys/class/net/wwan0/type': '65534\n',
+      '/sys/class/net/wwan0/statistics/rx_bytes': () => String(tick === 1 ? 1_000 : 2_000),
+      '/sys/class/net/wwan0/statistics/tx_bytes': () => String(tick === 1 ? 1_000 : 1_500),
+    },
+    dirs: {
+      '/sys/class/net': ['eth0', 'mesh-uplink', 'lan-bridge', 'wwan0'],
+      '/sys/class/net/eth0': ['device', 'operstate', 'statistics', 'type'],
+      '/sys/class/net/mesh-uplink': ['flags', 'operstate', 'statistics', 'type'],
+      '/sys/class/net/lan-bridge': ['lower_eth0', 'operstate', 'statistics', 'type'],
+      '/sys/class/net/wwan0': ['device', 'operstate', 'statistics', 'type'],
+    },
+    statfsMap: { '/': { bsize: 4096, blocks: 1000, bfree: 500, bavail: 500 } },
+  })
+
+  const collector = createHostTelemetryCollector({
+    cacheTtlMs: 0,
+    minForceRefreshMs: 0,
+    nowMono: () => mono,
+    fsImpl: env.fsImpl,
+    osImpl: env.osImpl,
+    processImpl: env.processImpl,
+    v8Impl: env.v8Impl,
+  })
+
+  tick = 1
+  await collector.collect({ force: true })
+  tick = 2
+  mono += 1000
+  const snap = await collector.collect({ force: true })
+
+  const eth0 = snap.network.find(n => n.name === 'eth0')
+  const wwan0 = snap.network.find(n => n.name === 'wwan0')
+  const tunnel = snap.network.find(n => n.name === 'mesh-uplink')
+  const bridge = snap.network.find(n => n.name === 'lan-bridge')
+
+  assert.equal(eth0.physical, true)
+  assert.equal(eth0.stacked, false)
+  assert.equal(wwan0.physical, true)
+  assert.equal(wwan0.stacked, false)
+  assert.equal(tunnel.physical, false)
+  assert.equal(tunnel.stacked, true)
+  assert.equal(tunnel.virtual, false)
+  assert.equal(bridge.physical, false)
+  assert.equal(bridge.stacked, true)
+  assert.equal(bridge.virtual, false)
+
+  // 聚合吞吐只计底层硬件口 eth0 (10000/6000) + wwan0 (1000/500)，不重复计入自定义隧道与网桥
+  assert.equal(snap.networkSummary.rxBytesPerSec, 11_000)
+  assert.equal(snap.networkSummary.txBytesPerSec, 6_500)
+  assert.equal(snap.networkSummary.primaryCount, 2)
+  assert.equal(snap.networkSummary.activePrimaryCount, 2)
+  assert.equal(snap.networkSummary.totalCount, 4)
+})
+
+test('容器无 device 场景与纯隧道宿主：空桥、空聚合、TAP (tun_flags) 正确识别为叠加口且 listDir 不可读时不误伤硬件口', async () => {
+  // 场景 1：容器内无 device，eth0 与 TAP(zt0) 及空桥(empty-br) 并存 -> 仅汇总 eth0
+  let mono = 10_000
+  let tick = 0
+  const containerEnv = createFakeKernelEnv({
+    files: {
+      '/proc/loadavg': '0.1 0.1 0.1 1/100 1\n',
+      '/proc/meminfo': 'MemTotal: 8000 kB\nMemAvailable: 4000 kB\n',
+      '/proc/self/mountinfo': '28 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n',
+      '/sys/class/net/eth0/operstate': 'up\n',
+      '/sys/class/net/eth0/type': '1\n',
+      '/sys/class/net/eth0/statistics/rx_bytes': () => String(tick === 1 ? 1000 : 5000),
+      '/sys/class/net/eth0/statistics/tx_bytes': () => String(tick === 1 ? 1000 : 3000),
+      '/sys/class/net/zt0/operstate': 'unknown\n',
+      '/sys/class/net/zt0/flags': '0x1003\n',
+      '/sys/class/net/zt0/type': '1\n',
+      '/sys/class/net/zt0/statistics/rx_bytes': () => String(tick === 1 ? 1000 : 4500),
+      '/sys/class/net/zt0/statistics/tx_bytes': () => String(tick === 1 ? 1000 : 2500),
+      '/sys/class/net/empty-br/operstate': 'up\n',
+      '/sys/class/net/empty-br/type': '1\n',
+      '/sys/class/net/empty-br/statistics/rx_bytes': '0\n',
+      '/sys/class/net/empty-br/statistics/tx_bytes': '0\n',
+    },
+    dirs: {
+      '/sys/class/net': ['eth0', 'zt0', 'empty-br'],
+      '/sys/class/net/eth0': ['operstate', 'statistics', 'type'],
+      '/sys/class/net/zt0': ['flags', 'operstate', 'statistics', 'tun_flags', 'type'],
+      '/sys/class/net/empty-br': ['bridge', 'operstate', 'statistics', 'type'],
+    },
+    statfsMap: { '/': { bsize: 4096, blocks: 1000, bfree: 500, bavail: 500 } },
+  })
+  const c1 = createHostTelemetryCollector({
+    cacheTtlMs: 0,
+    minForceRefreshMs: 0,
+    nowMono: () => mono,
+    fsImpl: containerEnv.fsImpl,
+    osImpl: containerEnv.osImpl,
+    processImpl: containerEnv.processImpl,
+    v8Impl: containerEnv.v8Impl,
+  })
+  tick = 1
+  await c1.collect({ force: true })
+  tick = 2
+  mono += 1000
+  const s1 = await c1.collect({ force: true })
+  assert.equal(s1.network.find(n => n.name === 'zt0').stacked, true)
+  assert.equal(s1.network.find(n => n.name === 'empty-br').stacked, true)
+  assert.equal(s1.networkSummary.rxBytesPerSec, 4000)
+  assert.equal(s1.networkSummary.txBytesPerSec, 2000)
+  assert.equal(s1.networkSummary.primaryCount, 1)
+
+  // 场景 2：纯隧道宿主（仅有 wg0 与一个空聚合口 empty-bond）-> 回落到全部非容器候选中读取隧道吞吐而非被空聚合口拦截
+  let tick2 = 0
+  const tunnelEnv = createFakeKernelEnv({
+    files: {
+      '/proc/loadavg': '0.1 0.1 0.1 1/100 1\n',
+      '/proc/meminfo': 'MemTotal: 8000 kB\nMemAvailable: 4000 kB\n',
+      '/proc/self/mountinfo': '28 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n',
+      '/sys/class/net/wg0/operstate': 'unknown\n',
+      '/sys/class/net/wg0/flags': '0x91\n',
+      '/sys/class/net/wg0/type': '65534\n',
+      '/sys/class/net/wg0/statistics/rx_bytes': () => String(tick2 === 1 ? 1000 : 3000),
+      '/sys/class/net/wg0/statistics/tx_bytes': () => String(tick2 === 1 ? 1000 : 2000),
+      '/sys/class/net/empty-bond/operstate': 'down\n',
+      '/sys/class/net/empty-bond/type': '1\n',
+      '/sys/class/net/empty-bond/statistics/rx_bytes': '0\n',
+      '/sys/class/net/empty-bond/statistics/tx_bytes': '0\n',
+    },
+    dirs: {
+      '/sys/class/net': ['wg0', 'empty-bond'],
+      '/sys/class/net/wg0': ['flags', 'operstate', 'statistics', 'type'],
+      '/sys/class/net/empty-bond': ['bonding', 'operstate', 'statistics', 'type'],
+    },
+    statfsMap: { '/': { bsize: 4096, blocks: 1000, bfree: 500, bavail: 500 } },
+  })
+  const c2 = createHostTelemetryCollector({
+    cacheTtlMs: 0,
+    minForceRefreshMs: 0,
+    nowMono: () => mono,
+    fsImpl: tunnelEnv.fsImpl,
+    osImpl: tunnelEnv.osImpl,
+    processImpl: tunnelEnv.processImpl,
+    v8Impl: tunnelEnv.v8Impl,
+  })
+  tick2 = 1
+  await c2.collect({ force: true })
+  tick2 = 2
+  mono += 1000
+  const s2 = await c2.collect({ force: true })
+  assert.equal(s2.network.find(n => n.name === 'empty-bond').stacked, true)
+  assert.equal(s2.networkSummary.rxBytesPerSec, 2000)
+  assert.equal(s2.networkSummary.txBytesPerSec, 1000)
+
+  // 场景 3：listDir(base) 不可读时，wwan0 (type=65534) 不得因缺失 dirEntries 被误标为 stacked: true
+  const noDirEnv = createFakeKernelEnv({
+    files: {
+      '/proc/loadavg': '0.1 0.1 0.1 1/100 1\n',
+      '/proc/meminfo': 'MemTotal: 8000 kB\nMemAvailable: 4000 kB\n',
+      '/proc/self/mountinfo': '28 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n',
+      '/sys/class/net/wwan0/operstate': 'up\n',
+      '/sys/class/net/wwan0/type': '65534\n',
+      '/sys/class/net/wwan0/statistics/rx_bytes': '100\n',
+      '/sys/class/net/wwan0/statistics/tx_bytes': '100\n',
+    },
+    dirs: { '/sys/class/net': ['wwan0'] },
+    statfsMap: { '/': { bsize: 4096, blocks: 1000, bfree: 500, bavail: 500 } },
+  })
+  const c3 = createHostTelemetryCollector({
+    cacheTtlMs: 0,
+    minForceRefreshMs: 0,
+    fsImpl: noDirEnv.fsImpl,
+    osImpl: noDirEnv.osImpl,
+    processImpl: noDirEnv.processImpl,
+    v8Impl: noDirEnv.v8Impl,
+  })
+  const s3 = await c3.collect({ force: true })
+  assert.equal(s3.network[0].physical, null)
+  assert.equal(s3.network[0].stacked, false)
 })

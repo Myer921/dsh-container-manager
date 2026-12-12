@@ -217,21 +217,33 @@ export function thermalTone(sensor) {
   return 'on'
 }
 
+const VIRTUAL_IFACE_PATTERN = /^(?:veth|podman|cni-podman|docker|br-|virbr|lxcbr|cni|flannel|cali|kube|dummy|tunl|sit|ip6tnl)/i
+const FALLBACK_OVERLAY_IFACE_PATTERN = /^(?:wg[\w-]*|tailscale\d*|tun\d*|tap\d*|bond\d*|team\d*|br\d+|vmbr\d*|vlan\d*)$|\.\d+$/i
+
 function summarizeNetworkFallback(network) {
   const list = Array.isArray(network) ? network : []
-  let rxSum = 0
-  let txSum = 0
-  let hasRate = false
-  let primaryCount = 0
-  let activePrimaryCount = 0
+  const candidates = []
   const errorInterfaces = []
   for (const iface of list) {
     if (!iface || !iface.name) continue
+    const isVirtual = Boolean(iface.virtual) || VIRTUAL_IFACE_PATTERN.test(iface.name)
     const errors = (Number(iface.rxErrors) || 0) + (Number(iface.txErrors) || 0)
     const dropped = (Number(iface.rxDropped) || 0) + (Number(iface.txDropped) || 0)
     if (errors > 0 || dropped > 0) errorInterfaces.push({ name: iface.name, errors, dropped })
-    if (iface.internal || iface.virtual) continue
-    primaryCount += 1
+    if (iface.internal || isVirtual) continue
+    candidates.push(iface)
+  }
+  const physicalSet = candidates.filter(iface => iface.physical === true && !iface.stacked)
+  const nonOverlaySet = physicalSet.length > 0
+    ? physicalSet
+    : candidates.filter(iface => !iface.stacked && !FALLBACK_OVERLAY_IFACE_PATTERN.test(iface.name))
+  const aggregateSet = nonOverlaySet.length > 0 ? nonOverlaySet : candidates
+
+  let rxSum = 0
+  let txSum = 0
+  let hasRate = false
+  let activePrimaryCount = 0
+  for (const iface of aggregateSet) {
     if (iface.linkUp === true || iface.operState === 'up') activePrimaryCount += 1
     if (iface.rxBytesPerSec !== null && iface.rxBytesPerSec !== undefined && Number.isFinite(Number(iface.rxBytesPerSec))) {
       rxSum += Number(iface.rxBytesPerSec)
@@ -246,7 +258,7 @@ function summarizeNetworkFallback(network) {
   return {
     rxBytesPerSec: hasRate ? rxSum : null,
     txBytesPerSec: hasRate ? txSum : null,
-    primaryCount,
+    primaryCount: aggregateSet.length,
     activePrimaryCount,
     totalCount: list.length,
     errorInterfaces: errorInterfaces.slice(0, 6),

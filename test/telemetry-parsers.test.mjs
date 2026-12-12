@@ -385,19 +385,43 @@ test('parseProcFileNr、parseConntrackUsage 与 summarizeNetworkRates 处理正�
   assert.deepEqual(parseConntrackUsage('120\n', null), { count: 120, max: null, usedPercent: null })
   assert.equal(parseConntrackUsage(null, '262144'), null)
 
-  const summary = summarizeNetworkRates([
-    { name: 'eth0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000, rxErrors: 0, txErrors: 0, rxDropped: 2, txDropped: 0 },
-    { name: 'wg0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 500, txBytesPerSec: 300, rxErrors: 0, txErrors: 5, rxDropped: 0, txDropped: 0 },
-    { name: 'veth0', internal: false, virtual: true, linkUp: true, rxBytesPerSec: 9999, txBytesPerSec: 9999, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
-    { name: 'lo', internal: true, virtual: false, linkUp: true, rxBytesPerSec: 8888, txBytesPerSec: 8888, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
+  // 拓扑分层 1：存在 sysfs 确认的物理网卡时，只汇总物理口（含任意自定义名称的隧道/网桥均不双计）
+  const physicalSummary = summarizeNetworkRates([
+    { name: 'eth0', internal: false, virtual: false, physical: true, stacked: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000, rxErrors: 0, txErrors: 0, rxDropped: 2, txDropped: 0 },
+    { name: 'custom-vpn', internal: false, virtual: false, physical: false, stacked: true, linkUp: true, rxBytesPerSec: 900, txBytesPerSec: 1800, rxErrors: 0, txErrors: 5, rxDropped: 0, txDropped: 0 },
+    { name: 'custom-bridge', internal: false, virtual: false, physical: false, stacked: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
+    { name: 'veth0', internal: false, virtual: true, physical: false, stacked: false, linkUp: true, rxBytesPerSec: 9999, txBytesPerSec: 9999, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
+    { name: 'lo', internal: true, virtual: false, physical: false, stacked: false, linkUp: true, rxBytesPerSec: 8888, txBytesPerSec: 8888, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
   ])
-  assert.equal(summary.rxBytesPerSec, 1500)
-  assert.equal(summary.txBytesPerSec, 2300)
-  assert.equal(summary.primaryCount, 2)
-  assert.equal(summary.activePrimaryCount, 2)
-  assert.equal(summary.totalCount, 4)
-  assert.equal(summary.errorInterfaces.length, 2)
-  assert.equal(summary.errorInterfaces[0].name, 'wg0')
+  assert.equal(physicalSummary.rxBytesPerSec, 1000)
+  assert.equal(physicalSummary.txBytesPerSec, 2000)
+  assert.equal(physicalSummary.primaryCount, 1)
+  assert.equal(physicalSummary.activePrimaryCount, 1)
+  assert.equal(physicalSummary.totalCount, 5)
+  // 异常计数仍覆盖所有接口（含隧道口）
+  assert.equal(physicalSummary.errorInterfaces.length, 2)
+  assert.equal(physicalSummary.errorInterfaces[0].name, 'custom-vpn')
+
+  // 拓扑分层 2：无 sysfs 硬件标记时（容器内或纯单测），排除常见叠加/隧道口
+  const containerSummary = summarizeNetworkRates([
+    { name: 'eth0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000 },
+    { name: 'wg0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 500, txBytesPerSec: 300 },
+    { name: 'bond0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000 },
+    { name: 'eth0.100', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 400, txBytesPerSec: 400 },
+  ])
+  assert.equal(containerSummary.rxBytesPerSec, 1000)
+  assert.equal(containerSummary.txBytesPerSec, 2000)
+  assert.equal(containerSummary.primaryCount, 1)
+
+  // 拓扑分层 3：仅存在隧道口作为唯一出口时，回落到该隧道口而非归零
+  const tunnelOnly = summarizeNetworkRates([
+    { name: 'wg0', internal: false, virtual: false, physical: false, stacked: true, linkUp: true, rxBytesPerSec: 500, txBytesPerSec: 300 },
+    { name: 'lo', internal: true, virtual: false, linkUp: true, rxBytesPerSec: 100, txBytesPerSec: 100 },
+  ])
+  assert.equal(tunnelOnly.rxBytesPerSec, 500)
+  assert.equal(tunnelOnly.txBytesPerSec, 300)
+  assert.equal(tunnelOnly.primaryCount, 1)
+  assert.equal(tunnelOnly.activePrimaryCount, 1)
 
   const uncalibrated = summarizeNetworkRates([
     { name: 'eth0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: null, txBytesPerSec: null },

@@ -86,15 +86,15 @@ const FULL_SNAPSHOT = {
     { name: 'sda', readBytesPerSec: 1024 * 512, writeBytesPerSec: 1024 * 256, readIops: 20, writeIops: 10, busyPercent: 12, inFlight: 1 },
   ],
   network: [
-    { name: 'eth0', internal: false, virtual: false, operState: 'up', linkUp: true, speedMbps: 2500, rxBytes: 10 ** 6, txBytes: 5 * 10 ** 5, rxBytesPerSec: 4096, txBytesPerSec: 2048, rxErrors: 0, txErrors: 0, rxDropped: 1, txDropped: 0 },
-    { name: 'wg0', internal: false, virtual: false, operState: 'unknown', linkUp: true, speedMbps: null, rxBytes: 2000, txBytes: 1000, rxBytesPerSec: 128, txBytesPerSec: 64, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
-    { name: 'veth0', internal: false, virtual: true, operState: 'up', linkUp: true, speedMbps: 10000, rxBytes: 100, txBytes: 100, rxBytesPerSec: 0, txBytesPerSec: 0, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
+    { name: 'eth0', internal: false, virtual: false, physical: true, stacked: false, operState: 'up', linkUp: true, speedMbps: 2500, rxBytes: 10 ** 6, txBytes: 5 * 10 ** 5, rxBytesPerSec: 4096, txBytesPerSec: 2048, rxErrors: 0, txErrors: 0, rxDropped: 1, txDropped: 0 },
+    { name: 'wg0', internal: false, virtual: false, physical: false, stacked: true, operState: 'unknown', linkUp: true, speedMbps: null, rxBytes: 2000, txBytes: 1000, rxBytesPerSec: 128, txBytesPerSec: 64, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
+    { name: 'veth0', internal: false, virtual: true, physical: false, stacked: false, operState: 'up', linkUp: true, speedMbps: 10000, rxBytes: 100, txBytes: 100, rxBytesPerSec: 0, txBytesPerSec: 0, rxErrors: 0, txErrors: 0, rxDropped: 0, txDropped: 0 },
   ],
   networkSummary: {
-    rxBytesPerSec: 4224,
-    txBytesPerSec: 2112,
-    primaryCount: 2,
-    activePrimaryCount: 2,
+    rxBytesPerSec: 4096,
+    txBytesPerSec: 2048,
+    primaryCount: 1,
+    activePrimaryCount: 1,
     totalCount: 3,
     errorInterfaces: [{ name: 'eth0', errors: 0, dropped: 1 }],
   },
@@ -253,6 +253,16 @@ test('SystemMonitorView 已加载态完整渲染四格遥测、非连续核心�
     assert.match(enHtml, /Host &amp; plugin runtime details/)
     assert.ok(!enHtml.includes('undefined'))
     assert.ok(!/NaN/.test(enHtml))
+
+    // 缺少服务端 networkSummary 时，客户端兜底聚合也应排除 stacked/virtual 接口避免双计
+    globalThis.document = { documentElement: { lang: 'zh-CN' } }
+    const fallbackHtml = renderToStaticMarkup(React.createElement(SystemMonitorView, {
+      snapshot: { ...FULL_SNAPSHOT, networkSummary: null },
+      workloadSummary: { total: 1, running: 1, nodesTotal: 1, nodesReady: 1, podmanTotal: 1, lxcTotal: 0 },
+      hotspots: [],
+    }))
+    assert.match(fallbackHtml, /活动 1\/1 · 共 3 口/)
+    assert.match(fallbackHtml, /↓ 4 KB\/s\s+↑ 2 KB\/s/)
   } finally {
     globalThis.document = prevDoc
   }
