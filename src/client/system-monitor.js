@@ -218,7 +218,6 @@ export function thermalTone(sensor) {
 }
 
 const VIRTUAL_IFACE_PATTERN = /^(?:veth|podman|cni-podman|docker|br-|virbr|lxcbr|cni|flannel|cali|kube|dummy|tunl|sit|ip6tnl)/i
-const FALLBACK_OVERLAY_IFACE_PATTERN = /^(?:wg[\w-]*|tailscale\d*|tun\d*|tap\d*|bond\d*|team\d*|br\d+|vmbr\d*|vlan\d*)$|\.\d+$/i
 
 function summarizeNetworkFallback(network) {
   const list = Array.isArray(network) ? network : []
@@ -234,10 +233,10 @@ function summarizeNetworkFallback(network) {
     candidates.push(iface)
   }
   const physicalSet = candidates.filter(iface => iface.physical === true && !iface.stacked)
-  const nonOverlaySet = physicalSet.length > 0
+  const nonStackedSet = physicalSet.length > 0
     ? physicalSet
-    : candidates.filter(iface => !iface.stacked && !FALLBACK_OVERLAY_IFACE_PATTERN.test(iface.name))
-  const aggregateSet = nonOverlaySet.length > 0 ? nonOverlaySet : candidates
+    : candidates.filter(iface => !iface.stacked)
+  const aggregateSet = nonStackedSet.length > 0 ? nonStackedSet : candidates
 
   let rxSum = 0
   let txSum = 0

@@ -402,12 +402,11 @@ test('parseProcFileNr、parseConntrackUsage 与 summarizeNetworkRates 处理正�
   assert.equal(physicalSummary.errorInterfaces.length, 2)
   assert.equal(physicalSummary.errorInterfaces[0].name, 'custom-vpn')
 
-  // 拓扑分层 2：无 sysfs 硬件标记时（容器内或纯单测），排除常见叠加/隧道口
+  // 拓扑分层 2：无硬件 device（容器内）时依据 sysfs stacked 标记过滤叠加与隧道接口
   const containerSummary = summarizeNetworkRates([
-    { name: 'eth0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000 },
-    { name: 'wg0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 500, txBytesPerSec: 300 },
-    { name: 'bond0', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000 },
-    { name: 'eth0.100', internal: false, virtual: false, linkUp: true, rxBytesPerSec: 400, txBytesPerSec: 400 },
+    { name: 'eth0', internal: false, virtual: false, physical: false, stacked: false, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000 },
+    { name: 'custom-tun', internal: false, virtual: false, physical: false, stacked: true, linkUp: true, rxBytesPerSec: 500, txBytesPerSec: 300 },
+    { name: 'custom-bond', internal: false, virtual: false, physical: false, stacked: true, linkUp: true, rxBytesPerSec: 1000, txBytesPerSec: 2000 },
   ])
   assert.equal(containerSummary.rxBytesPerSec, 1000)
   assert.equal(containerSummary.txBytesPerSec, 2000)

@@ -5160,7 +5160,6 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     return "on";
   }
   var VIRTUAL_IFACE_PATTERN = /^(?:veth|podman|cni-podman|docker|br-|virbr|lxcbr|cni|flannel|cali|kube|dummy|tunl|sit|ip6tnl)/i;
-  var FALLBACK_OVERLAY_IFACE_PATTERN = /^(?:wg[\w-]*|tailscale\d*|tun\d*|tap\d*|bond\d*|team\d*|br\d+|vmbr\d*|vlan\d*)$|\.\d+$/i;
   function summarizeNetworkFallback(network) {
     const list = Array.isArray(network) ? network : [];
     const candidates = [];
@@ -5175,8 +5174,8 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       candidates.push(iface);
     }
     const physicalSet = candidates.filter((iface) => iface.physical === true && !iface.stacked);
-    const nonOverlaySet = physicalSet.length > 0 ? physicalSet : candidates.filter((iface) => !iface.stacked && !FALLBACK_OVERLAY_IFACE_PATTERN.test(iface.name));
-    const aggregateSet = nonOverlaySet.length > 0 ? nonOverlaySet : candidates;
+    const nonStackedSet = physicalSet.length > 0 ? physicalSet : candidates.filter((iface) => !iface.stacked);
+    const aggregateSet = nonStackedSet.length > 0 ? nonStackedSet : candidates;
     let rxSum = 0;
     let txSum = 0;
     let hasRate = false;

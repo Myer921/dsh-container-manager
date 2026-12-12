@@ -476,10 +476,12 @@ test('采集器发现无 IP 的 sysfs 网卡、以 IFF_UP 识别隧道口、跳�
       ].join('\n'),
       '/sys/class/net/eth0/operstate': 'up\n',
       '/sys/class/net/eth0/flags': '0x1003\n',
+      '/sys/class/net/eth0/type': '1\n',
       '/sys/class/net/eth0/statistics/rx_bytes': '1000\n',
       '/sys/class/net/eth0/statistics/tx_bytes': '1000\n',
       '/sys/class/net/wg0/operstate': 'unknown\n',
       '/sys/class/net/wg0/flags': '0x91\n',
+      '/sys/class/net/wg0/type': '65534\n',
       '/sys/class/net/wg0/statistics/rx_bytes': '5000\n',
       '/sys/class/net/wg0/statistics/tx_bytes': '4000\n',
       // 无 IP 的桥接从口 eth1，os.networkInterfaces() 中不存在，但 /sys/class/net 存在
@@ -498,6 +500,9 @@ test('采集器发现无 IP 的 sysfs 网卡、以 IFF_UP 识别隧道口、跳�
     },
     dirs: {
       '/sys/class/net': ['eth0', 'eth1', 'wg0'],
+      '/sys/class/net/eth0': ['device', 'flags', 'operstate', 'statistics', 'type'],
+      '/sys/class/net/eth1': ['address', 'device', 'flags', 'operstate', 'statistics', 'type'],
+      '/sys/class/net/wg0': ['flags', 'operstate', 'statistics', 'type'],
       '/sys/class/thermal': ['thermal_zone0', 'thermal_zone1'],
     },
     osOverrides: {
