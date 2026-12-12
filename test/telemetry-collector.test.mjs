@@ -655,3 +655,51 @@ test('多个候选角色指向同一路径时并发解析共享结果且不丢�
   assert.deepEqual(rootDisk.roles, [])
   assert.deepEqual(ssdDisk.roles, ['Compose', '容器数据'])
 })
+
+test('磁盘占用率按非 root 可用总容量计算（对齐 POSIX/GNU df 口径）且保留原始字节数', async () => {
+  const env = createFakeKernelEnv({
+    files: {
+      '/proc/loadavg': '0.1 0.1 0.1 1/100 1\n',
+      '/proc/meminfo': 'MemTotal: 8000 kB\nMemAvailable: 4000 kB\n',
+      '/proc/self/mountinfo': [
+        '28 1 259:1 / / rw - ext4 /dev/nvme0n1p1 rw',
+        '29 28 259:2 / /mnt/full rw - ext4 /dev/nvme0n1p2 rw',
+        '30 28 259:3 / /mnt/reserved rw - ext4 /dev/nvme0n1p3 rw',
+      ].join('\n'),
+    },
+    statfsMap: {
+      '/': { bsize: 4096, blocks: 100, bfree: 16, bavail: 11 },
+      '/mnt/full': { bsize: 4096, blocks: 100, bfree: 5, bavail: 0 },
+      '/mnt/reserved': { bsize: 4096, blocks: 100, bfree: 100, bavail: 0 },
+    },
+  })
+
+  const collector = createHostTelemetryCollector({
+    cacheTtlMs: 0,
+    minForceRefreshMs: 0,
+    fsImpl: env.fsImpl,
+    osImpl: env.osImpl,
+    processImpl: env.processImpl,
+    v8Impl: env.v8Impl,
+  })
+
+  const snap = await collector.collect({ force: true })
+  const rootDisk = snap.disks.find(d => d.mountPoint === '/')
+  const fullDisk = snap.disks.find(d => d.mountPoint === '/mnt/full')
+  const reservedDisk = snap.disks.find(d => d.mountPoint === '/mnt/reserved')
+
+  assert.equal(rootDisk.totalBytes, 100 * 4096)
+  assert.equal(rootDisk.usedBytes, 84 * 4096)
+  assert.equal(rootDisk.availableBytes, 11 * 4096)
+  assert.equal(rootDisk.usedPercent, 88.4)
+
+  assert.equal(fullDisk.totalBytes, 100 * 4096)
+  assert.equal(fullDisk.usedBytes, 95 * 4096)
+  assert.equal(fullDisk.availableBytes, 0)
+  assert.equal(fullDisk.usedPercent, 100)
+
+  assert.equal(reservedDisk.totalBytes, 100 * 4096)
+  assert.equal(reservedDisk.usedBytes, 0)
+  assert.equal(reservedDisk.availableBytes, 0)
+  assert.equal(reservedDisk.usedPercent, 0)
+})
