@@ -852,6 +852,118 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
 [data-cm-big]{animation:cm-tick .6s var(--cm-ease);}
 @keyframes cm-tick{from{opacity:.35;}to{opacity:1;}}
 
+/* ── 系统监控页：沿用 Obsidian Glass 令牌与 Bento 材质 ── */
+[data-cm-mon]{display:flex;flex-direction:column;gap:var(--cm-s4);min-height:0;}
+[data-cm-mon-head]{margin-bottom:0;}
+[data-cm-mon] [data-cm-card]{margin-bottom:0;}
+[data-cm-mon-kpis]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--cm-s3);}
+[data-cm-mon-trends]{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--cm-s3);margin-top:var(--cm-s2);}
+[data-cm-mon-grid]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--cm-s4);align-items:start;}
+[data-cm-mon-link]{border:0;background:transparent;color:var(--cm-accent);cursor:pointer;
+  font-family:inherit;font-size:var(--cm-f-xs);font-weight:500;padding:1px 4px;border-radius:var(--cm-r-xs);
+  transition:background-color var(--cm-fast) var(--cm-ease);}
+[data-cm-mon-link]:hover{background:var(--cm-accent-soft);}
+[data-cm-mon-swap]{margin-top:var(--cm-s2);padding-top:var(--cm-s2);border-top:1px solid var(--cm-line-soft);
+  font-size:var(--cm-f-xs);font-variant-numeric:tabular-nums;}
+[data-cm-mon-psistate][data-tone='on']{color:var(--cm-ok);}
+[data-cm-mon-psistate][data-tone='warn']{color:var(--cm-warn-text);}
+[data-cm-mon-psistate][data-tone='bad']{color:var(--cm-danger);}
+[data-cm-mon-psistate][data-tone='off']{color:var(--cm-text-dim);}
+[data-cm-mon-psilist]{display:flex;flex-direction:column;gap:3px;margin-top:var(--cm-s2);}
+[data-cm-mon-psirow]{display:flex;align-items:center;justify-content:space-between;gap:var(--cm-s2);
+  font-size:var(--cm-f-xs);font-variant-numeric:tabular-nums;}
+[data-cm-mon-psilabel]{color:var(--cm-text-dim);}
+[data-cm-mon-psival]{color:var(--cm-text-2);}
+[data-cm-mon-cores]{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:var(--cm-s2);margin-top:var(--cm-s2);}
+[data-cm-mon-core]{border:var(--cm-hairline);border-radius:var(--cm-r-sm);background:var(--cm-layer-2);
+  padding:var(--cm-s2);font-size:var(--cm-f-xs);font-variant-numeric:tabular-nums;}
+[data-cm-mon-list]{display:flex;flex-direction:column;gap:var(--cm-s2);margin-top:var(--cm-s2);}
+[data-cm-mon-diskrow]{padding:var(--cm-s2) 0;border-top:1px solid var(--cm-line-soft);}
+[data-cm-mon-diskrow]:first-child{border-top:0;padding-top:0;}
+[data-cm-mon-kblock]{display:flex;flex-direction:column;gap:4px;}
+[data-cm-mon-krow]{display:flex;align-items:center;gap:var(--cm-s2);padding:5px 0;
+  border-top:1px solid var(--cm-line-soft);font-size:var(--cm-f-xs);font-variant-numeric:tabular-nums;}
+[data-cm-mon-krow]:first-child{border-top:0;padding-top:0;}
+[data-cm-mon-errlist]{display:flex;flex-direction:column;margin-top:var(--cm-s2);padding:var(--cm-s2);
+  border:var(--cm-hairline);border-radius:var(--cm-r-sm);background:var(--cm-layer-2);}
+[data-cm-mon-alert]{font-size:var(--cm-f-xs);padding:0 6px;border-radius:var(--cm-r-xs);white-space:nowrap;font-weight:500;}
+[data-cm-mon-alert][data-tone='bad']{color:var(--cm-danger);background:var(--cm-danger-soft);border:1px solid var(--cm-danger-line);}
+[data-cm-mon-alert][data-tone='warn']{color:var(--cm-warn-text);background:var(--cm-warn-soft);border:1px solid var(--cm-warn-line);}
+[data-cm-mon-mount]{font-weight:600;color:var(--cm-text);word-break:break-all;}
+[data-cm-mon-role]{font-size:var(--cm-f-xs);padding:0 6px;border-radius:var(--cm-r-xs);
+  color:var(--cm-accent);background:var(--cm-accent-soft);border:1px solid var(--cm-accent-line);white-space:nowrap;}
+[data-cm-mon-meta]{font-size:var(--cm-f-xs);margin-top:2px;font-variant-numeric:tabular-nums;word-break:break-word;}
+[data-cm-mon-sub]{margin-top:var(--cm-s3);padding-top:var(--cm-s3);border-top:1px solid var(--cm-line-soft);}
+[data-cm-mon-iorow]{display:flex;align-items:center;gap:var(--cm-s2);flex-wrap:wrap;padding:4px 0;
+  font-size:var(--cm-f-xs);font-variant-numeric:tabular-nums;}
+[data-cm-mon-hotrow]{width:100%;text-align:left;border:var(--cm-hairline);border-radius:var(--cm-r-sm);
+  background:var(--cm-layer-2);color:inherit;padding:var(--cm-s2) var(--cm-s3);cursor:pointer;font-family:inherit;
+  font-size:var(--cm-f-sm);transition:background-color var(--cm-fast) var(--cm-ease),border-color var(--cm-fast) var(--cm-ease);}
+[data-cm-mon-hotrow]:hover{background:var(--cm-surface-hover);border-color:var(--cm-line-strong);}
+[data-cm-mon-hotmain]{display:flex;flex-direction:column;gap:4px;}
+[data-cm-mon-thermrow]{display:flex;align-items:center;gap:var(--cm-s2);padding:6px 0;
+  border-top:1px solid var(--cm-line-soft);font-size:var(--cm-f-sm);font-variant-numeric:tabular-nums;}
+[data-cm-mon-thermrow]:first-child{border-top:0;padding-top:0;}
+[data-cm-mon-temp]{font-weight:600;}
+[data-cm-mon-temp][data-tone='on']{color:var(--cm-ok);}
+[data-cm-mon-temp][data-tone='warn']{color:var(--cm-warn-text);}
+[data-cm-mon-temp][data-tone='bad']{color:var(--cm-danger);}
+@media (max-width:1100px){
+  [data-cm-mon-kpis]{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:900px){
+  [data-cm-mon-grid]{grid-template-columns:1fr;}
+}
+@media (max-width:600px){
+  [data-cm-mon-kpis],[data-cm-mon-grid],[data-cm-mon-trends]{grid-template-columns:1fr;}
+}
+@container (max-width:700px){
+  [data-cm-mon-kpis],[data-cm-mon-grid]{grid-template-columns:1fr;}
+}
+
+/* ── nftables 防火墙只读视图 ── */
+[data-cm-fw]{display:flex;flex-direction:column;gap:var(--cm-s3);min-height:0;}
+[data-cm-fw] [data-cm-card]{margin-bottom:0;}
+[data-cm-fw-policies]{display:flex;align-items:center;gap:var(--cm-s2);flex-wrap:wrap;margin-top:var(--cm-s2);}
+[data-cm-fw-policy]{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--cm-r-xs);
+  border:var(--cm-hairline);background:var(--cm-layer-2);font-size:var(--cm-f-xs);color:var(--cm-text-2);white-space:nowrap;}
+[data-cm-fw-policy][data-tone='warn']{border-color:var(--cm-warn-line);background:var(--cm-warn-soft);color:var(--cm-warn-text);}
+[data-cm-fw-toolbar]{display:flex;align-items:center;gap:var(--cm-s2);flex-wrap:wrap;margin-top:var(--cm-s3);}
+[data-cm-fw-search]{flex:1 1 220px;min-width:160px;}
+[data-cm-fw-hits]{display:flex;flex-direction:column;gap:6px;margin-top:var(--cm-s2);}
+[data-cm-fw-hitrow]{width:100%;text-align:left;cursor:pointer;font-family:inherit;color:inherit;
+  padding:6px var(--cm-s3);border:var(--cm-hairline);border-radius:var(--cm-r-sm);background:var(--cm-layer-2);
+  display:flex;align-items:center;gap:var(--cm-s2);flex-wrap:wrap;font-size:var(--cm-f-xs);font-variant-numeric:tabular-nums;
+  transition:background-color var(--cm-fast) var(--cm-ease),border-color var(--cm-fast) var(--cm-ease);}
+[data-cm-fw-hitrow]:hover{background:var(--cm-surface-hover);border-color:var(--cm-line-strong);}
+[data-cm-fw-tables]{display:flex;flex-direction:column;gap:var(--cm-s2);}
+[data-cm-fw-table]{margin-bottom:0;}
+[data-cm-fw-summary]{display:inline-flex;align-items:center;gap:var(--cm-s2);flex-wrap:wrap;width:calc(100% - 18px);vertical-align:middle;}
+[data-cm-fw-owner]{font-size:var(--cm-f-xs);padding:0 6px;border-radius:var(--cm-r-xs);white-space:nowrap;
+  border:1px solid var(--cm-line-soft);background:var(--cm-layer-2);color:var(--cm-text-2);}
+[data-cm-fw-owner][data-owner='container']{color:var(--cm-accent);background:var(--cm-accent-soft);border-color:var(--cm-accent-line);}
+[data-cm-fw-owner][data-owner='other']{color:var(--cm-warn-text);background:var(--cm-warn-soft);border-color:var(--cm-warn-line);}
+[data-cm-fw-tbody]{display:flex;flex-direction:column;gap:var(--cm-s2);margin-top:var(--cm-s2);}
+[data-cm-fw-chain]{border:var(--cm-hairline);border-radius:var(--cm-r-sm);background:var(--cm-layer-2);padding:var(--cm-s2) var(--cm-s3);}
+[data-cm-fw-chead]{margin-bottom:var(--cm-s2);}
+[data-cm-fw-rules]{display:flex;flex-direction:column;gap:4px;}
+[data-cm-fw-rule]{display:flex;align-items:baseline;gap:var(--cm-s2);padding:4px 0;
+  border-top:1px solid var(--cm-line-soft);font-size:var(--cm-f-xs);font-variant-numeric:tabular-nums;}
+[data-cm-fw-rule]:first-child{border-top:0;padding-top:0;}
+[data-cm-fw-ruletext]{flex:1 1 auto;min-width:0;word-break:break-word;font-size:var(--cm-f-xs);color:var(--cm-text-2);line-height:1.5;}
+[data-cm-fw-counter]{flex:none;font-size:var(--cm-f-xs);color:var(--cm-text-dim);white-space:nowrap;}
+[data-cm-fw-verdict]{flex:none;font-family:var(--cm-mono);font-size:var(--cm-f-xs);padding:0 6px;border-radius:var(--cm-r-xs);
+  border:1px solid var(--cm-line-soft);background:var(--cm-layer-2);color:var(--cm-text-2);white-space:nowrap;}
+[data-cm-fw-verdict][data-tone='on']{color:var(--cm-ok);background:var(--cm-ok-soft);border-color:var(--cm-ok-line);}
+[data-cm-fw-verdict][data-tone='warn']{color:var(--cm-warn-text);background:var(--cm-warn-soft);border-color:var(--cm-warn-line);}
+[data-cm-fw-verdict][data-tone='bad']{color:var(--cm-danger);background:var(--cm-danger-soft);border-color:var(--cm-danger-line);}
+[data-cm-fw-verdict][data-tone='accent']{color:var(--cm-accent);background:var(--cm-accent-soft);border-color:var(--cm-accent-line);}
+[data-cm-fw-sets]{display:flex;flex-direction:column;gap:var(--cm-s1);}
+[data-cm-fw-setelems]{display:flex;flex-wrap:wrap;gap:4px;margin-top:var(--cm-s2);}
+@media (max-width:600px){
+  [data-cm-fw-rule]{flex-wrap:wrap;}
+}
+
 /* ── 尊重系统的降低动效偏好 ── */
 @media (prefers-reduced-motion:reduce){
   [data-cm-page] *,[data-cm-page] *::before,[data-cm-page] *::after{
@@ -869,6 +981,66 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     Podman: "Podman",
     LXC: "LXC",
     宿主网络: "Host network",
+    系统监控: "System monitor",
+    "完整监控 →": "Full monitor →",
+    实时刷新开: "Live refresh on",
+    已暂停刷新: "Live refresh paused",
+    立即采样: "Sample now",
+    采样中: "Sampling",
+    "采样中…": "Sampling…",
+    复制摘要: "Copy summary",
+    宿主监控摘要已复制: "Host monitor summary copied",
+    当前环境不支持剪贴板写入: "Clipboard write is not supported in this environment",
+    "复制失败，请稍后重试": "Copy failed, please try again",
+    "读不到宿主机监控数据：": "Failed to read host monitor metrics: ",
+    "刷新受阻，正在退避重试：": "Refresh blocked, backing off: ",
+    宿主机: "Host",
+    "systemd 服务": "systemd service",
+    "Podman 容器内": "Inside Podman container",
+    "Docker 容器内": "Inside Docker container",
+    容器内: "Inside container",
+    "内核压力 PSI": "Kernel pressure (PSI)",
+    运行时概况: "Runtime overview",
+    宿主趋势: "Host trends",
+    "1 分钟负载": "1-min load",
+    "内存占用（%）": "Memory usage (%)",
+    "CPU 占用（%）": "CPU usage (%)",
+    "存储挂载与磁盘 IO": "Storage mounts & disk I/O",
+    "没有可读的持久化挂载。": "No readable persistent mounts.",
+    "块设备实时 IO（/proc/diskstats）": "Block device live I/O (/proc/diskstats)",
+    容器资源热点: "Container resource hotspots",
+    内核容量与网络总览: "Kernel capacity & network summary",
+    "管理网卡 →": "Manage NICs →",
+    "防火墙 →": "Firewall →",
+    主网卡聚合吞吐: "Aggregate uplink throughput",
+    "各接口无错包/丢包；单口详情与配置请前往「宿主网络 → 网卡」。": "No interface errors or drops; see Host network → Interface for per-NIC details.",
+    "连接跟踪 conntrack": "Netfilter conntrack",
+    "系统文件句柄（file-nr）": "Open file handles (file-nr)",
+    "IPv4 路由转发（ip_forward）": "IPv4 forwarding (ip_forward)",
+    已开启: "Enabled",
+    硬件温度: "Hardware thermals",
+    主机与插件运行时信息: "Host & plugin runtime details",
+    型号: "Model",
+    内核版本: "Kernel version",
+    时区: "Timezone",
+    "CPU 型号": "CPU model",
+    指标来源: "Metric sources",
+    "V8 堆 / RSS": "V8 heap / RSS",
+    历史存储: "History store",
+    "按 CPU": "By CPU",
+    按内存: "By memory",
+    各核: "Per core",
+    收起各核: "Hide cores",
+    平稳: "Healthy",
+    轻微等待: "Mild stall",
+    资源争用: "Contention",
+    未开启: "Unavailable",
+    "当前环境未暴露硬件温度传感器（虚拟机或容器内常见）。": "No thermal sensors exposed in this environment (common in VMs or containers).",
+    "当前环境未暴露 /proc/pressure（内核未开启或权限受限）": "/proc/pressure is not exposed in this environment (disabled or restricted)",
+    "当前没有运行中的容器，或各节点实时占用尚未回传。": "No running containers yet, or live stats are still loading.",
+    "历史采样点不足（服务端每 30 秒落盘一次，稍等片刻即可出曲线）。": "Not enough history points yet (server records every 30s).",
+    "正在读取宿主机内核指标…": "Reading host kernel metrics…",
+    "正在建立差值基线…": "Calibrating baseline sample…",
     体检: "Health check",
     活动: "Activity",
     项目: "Projects",
@@ -1077,7 +1249,20 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     复制: "Copy",
     复制修复命令: "Copy fix command",
     "复制失败，手动选一下": "Copy failed. Select it manually.",
-    复制规则全文: "Copy full rule",
+    "下载 .nft": "Download .nft",
+    已复制: "Copied",
+    "nftables 规则全文已复制": "nftables ruleset copied",
+    "复制失败，可点右侧「下载 .nft」保存": 'Copy failed; click "Download .nft" to save instead',
+    "规则全文超过 200 KB，下载或复制的 .nft 已被截断；如需完整导出请在宿主机执行 sudo nft list ruleset。": "Ruleset exceeds 200 KB so copied/downloaded .nft is truncated; run sudo nft list ruleset on the host for a complete export.",
+    "搜索端口、链名、规则或集合…": "Search port, chain, rule, or set…",
+    点一行定位规则链: "Click a row to locate its chain",
+    "当前没有加载任何 nftables 规则表。": "No nftables tables are currently loaded.",
+    "没有匹配当前筛选条件的规则。": "No firewall rules match the current filter.",
+    "无规则，走默认策略": "No rules; uses default policy",
+    空集合: "Empty set",
+    宿主: "Host",
+    托管: "Managed",
+    内存受压: "Mem pressure",
     复制这个值: "Copy value",
     "多网卡、macvlan、mtu 这些只能在这里改；切换时会把表单里的值带过去。": "Multiple NICs, macvlan, and MTU can only be changed here. Values are carried over when switching.",
     大小: "Size",
@@ -1629,6 +1814,8 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     "系统 DNS（/etc/resolv.conf）": "System DNS (/etc/resolv.conf)",
     系统镜像缓存: "System image cache",
     累计: "Total",
+    "累计丢包 ": "Cumulative drops ",
+    "累计错误 ": "Cumulative errors ",
     "终端写入失败：": "Terminal write failed:",
     终端出错: "Terminal error",
     绑核: "CPU pinning",
@@ -1863,10 +2050,11 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     "x-cm-request": "1",
     "x-cm-principal": "panel"
   });
-  async function jget(path) {
+  async function jget(path, options = {}) {
     const res = await fetch(API + path, {
       credentials: "same-origin",
-      headers: baseHeaders()
+      headers: baseHeaders(),
+      ...options && options.signal ? { signal: options.signal } : {}
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.ok === false) {
@@ -2217,10 +2405,32 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     }
     return out;
   }
-  function copyText(text) {
+  async function copyText(text) {
+    const value = String(text ?? "");
+    if (!value) return false;
     try {
-      navigator.clipboard.writeText(String(text));
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(value);
+        return true;
+      }
     } catch {
+    }
+    if (typeof document === "undefined" || !document.body) return false;
+    const box = document.createElement("textarea");
+    box.value = value;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    box.style.pointerEvents = "none";
+    document.body.appendChild(box);
+    try {
+      box.focus();
+      box.select();
+      return Boolean(document.execCommand && document.execCommand("copy"));
+    } catch {
+      return false;
+    } finally {
+      box.remove();
     }
   }
   function parsePortLines(text) {
@@ -2433,7 +2643,19 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       ["path", { d: "M22 12H2" }],
       ["path", { d: "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" }],
       ["path", { d: "M6 16h.01M10 16h.01" }]
-    ]
+    ],
+    gauge: [
+      ["path", { d: "m12 14 4-4" }],
+      ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0" }]
+    ],
+    network: [
+      ["rect", { x: 16, y: 16, width: 6, height: 6, rx: 1 }],
+      ["rect", { x: 2, y: 16, width: 6, height: 6, rx: 1 }],
+      ["rect", { x: 9, y: 2, width: 6, height: 6, rx: 1 }],
+      ["path", { d: "M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" }],
+      ["path", { d: "M12 12V8" }]
+    ],
+    thermometer: [["path", { d: "M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z" }]]
   };
   function Glyph({ name, size }) {
     const parts = GLYPHS[name] || [];
@@ -2737,6 +2959,7 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
   var VIEWS = [
     ["podman", "Podman"],
     ["lxc", "LXC"],
+    ["monitor", "系统监控"],
     ["host", "宿主网络"],
     ["capability", "体检"],
     ["activity", "活动"]
@@ -3325,23 +3548,123 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       )
     );
   }
-  function FirewallPane() {
-    const [state, setState] = react_default.useState({ loading: true, data: null, error: null });
-    const load = react_default.useCallback(async () => {
-      setState({ loading: true, data: null, error: null });
-      try {
-        const value = await jget("/net/firewall");
-        setState({ loading: false, data: value, error: null });
-      } catch (e) {
-        setState({ loading: false, data: null, error: e && e.message ? e.message : String(e) });
+  var NFT_OWNER_LABELS = {
+    host: "宿主",
+    podman: "Podman",
+    lxc: "LXC",
+    docker: "Docker",
+    tailscale: "Tailscale"
+  };
+  var NFT_HOOK_LABELS = {
+    input: "入站",
+    forward: "转发",
+    output: "出站",
+    prerouting: "路由前",
+    postrouting: "路由后"
+  };
+  function nftOwnerCategory(table) {
+    if (!table) return "host";
+    if (table.owner === "podman" || table.owner === "lxc" || table.owner === "docker") return "container";
+    if (table.owner === "tailscale" || table.managedBy) return "other";
+    return "host";
+  }
+  function nftCategoryRank(table) {
+    const cat = nftOwnerCategory(table);
+    if (cat === "host") return 0;
+    if (cat === "container") return 1;
+    return 2;
+  }
+  function compactManagedBy(raw) {
+    const cleaned = String(raw || "").replace(/,\s*do not touch!?$/i, "").trim();
+    return cleaned || String(raw || "").trim();
+  }
+  function nftVerdictTone(verdict) {
+    if (verdict === "drop" || verdict === "reject") return "bad";
+    if (verdict === "dnat" || verdict === "snat" || verdict === "masquerade" || verdict === "redirect" || verdict === "tproxy") return "warn";
+    if (verdict === "jump" || verdict === "goto" || verdict === "vmap") return "accent";
+    if (verdict === "accept") return "on";
+    return "off";
+  }
+  function nftTableKey(table) {
+    return String(table.family || "") + "/" + String(table.name || "");
+  }
+  function filterNftTables(tables, category, query) {
+    const needle = String(query || "").trim().toLowerCase();
+    const out = [];
+    for (const table of Array.isArray(tables) ? tables : []) {
+      if (category !== "all" && nftOwnerCategory(table) !== category) continue;
+      const chains = Array.isArray(table.chains) ? table.chains : [];
+      const sets = Array.isArray(table.sets) ? table.sets : [];
+      const flowtables = Array.isArray(table.flowtables) ? table.flowtables : [];
+      if (!needle) {
+        out.push({ ...table, chains, sets, flowtables, matchCount: 0 });
+        continue;
       }
-    }, []);
-    react_default.useEffect(() => {
-      load();
-    }, [load]);
-    if (state.loading) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读 nft 规则中…"));
-    if (state.error) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-warn": "" }, state.error));
-    const data = state.data;
+      const tableMetaHit = (table.family + " " + table.name + " " + (table.managedBy || "") + " " + (NFT_OWNER_LABELS[table.owner] || "")).toLowerCase().includes(needle);
+      if (tableMetaHit) {
+        const visibleRuleCount = chains.reduce((sum, chain) => sum + (Array.isArray(chain.rules) ? chain.rules.length : 0), 0);
+        out.push({ ...table, chains, sets, flowtables, matchCount: visibleRuleCount });
+        continue;
+      }
+      const matchedChains = [];
+      let matchCount = 0;
+      for (const chain of chains) {
+        const chainHeader = (chain.name + " " + (chain.hook || "") + " " + (chain.type || "") + " " + (chain.priority || "") + " " + (chain.policy || "")).toLowerCase();
+        const rules = Array.isArray(chain.rules) ? chain.rules : [];
+        if (chainHeader.includes(needle)) {
+          matchedChains.push(chain);
+          matchCount += Math.max(1, rules.length);
+          continue;
+        }
+        const matchedRules = rules.filter((rule) => ((rule.text || "") + " " + (rule.verdict || "") + " " + (rule.jumpTarget || "") + " " + (rule.comment || "")).toLowerCase().includes(needle));
+        if (matchedRules.length > 0) {
+          matchedChains.push({ ...chain, rules: matchedRules });
+          matchCount += matchedRules.length;
+        }
+      }
+      const matchedSets = sets.filter(
+        (item) => (item.name + " " + (item.type || "") + " " + (item.elements || []).join(" ")).toLowerCase().includes(needle)
+      );
+      const matchedFlowtables = flowtables.filter(
+        (item) => (item.name + " " + (item.hook || "") + " " + (item.devices || []).join(" ")).toLowerCase().includes(needle)
+      );
+      matchCount += matchedSets.length + matchedFlowtables.length;
+      if (matchedChains.length > 0 || matchedSets.length > 0 || matchedFlowtables.length > 0) {
+        out.push({ ...table, chains: matchedChains, sets: matchedSets, flowtables: matchedFlowtables, matchCount });
+      }
+    }
+    return out.sort((left, right) => {
+      const rankDiff = nftCategoryRank(left) - nftCategoryRank(right);
+      if (rankDiff !== 0) return rankDiff;
+      const ruleDiff = (right.ruleCount || 0) - (left.ruleCount || 0);
+      return ruleDiff !== 0 ? ruleDiff : nftTableKey(left).localeCompare(nftTableKey(right));
+    });
+  }
+  function FirewallView(props) {
+    const {
+      data,
+      loading,
+      error,
+      category: rawCategory,
+      query: rawQuery,
+      copied,
+      onChangeCategory,
+      onChangeQuery,
+      onRefresh,
+      onCopyRaw,
+      onDownloadRaw
+    } = props || {};
+    const category = rawCategory || "all";
+    const query = rawQuery || "";
+    if (loading && !data) return h("div", { "data-cm-card": "" }, h("div", { "data-cm-dim": "" }, "读 nft 规则中…"));
+    if (error) {
+      return h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-warn": "" }, error),
+        onRefresh ? h("button", { "data-cm-btn": "", style: { marginTop: "var(--cm-s2)" }, onClick: onRefresh }, "重试") : null
+      );
+    }
     if (!data || !data.ok) {
       return h(
         "div",
@@ -3349,38 +3672,332 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
         h("div", { "data-cm-warn": "" }, data && data.reason || "读不到防火墙。"),
         h(
           "div",
-          { "data-cm-dim": "", style: { marginTop: "8px", fontSize: "var(--cm-f-xs)" } },
+          { "data-cm-dim": "", style: { marginTop: "var(--cm-s2)", fontSize: "var(--cm-f-xs)" } },
           "nft 需要 root。本机 sudo -n 可用时才能读；读不到不代表没有规则。"
-        )
+        ),
+        onRefresh ? h("button", { "data-cm-btn": "", style: { marginTop: "var(--cm-s2)" }, onClick: onRefresh }, "重试") : null
       );
     }
+    const ruleset = data.ruleset || null;
+    const tables = ruleset && Array.isArray(ruleset.tables) ? ruleset.tables : Array.isArray(data.tables) ? data.tables.map((item) => ({
+      family: item.family,
+      name: item.name,
+      owner: "host",
+      managedBy: item.managedBy || "",
+      chains: [],
+      sets: [],
+      flowtables: [],
+      ruleCount: 0,
+      chainCountFallback: Number(item.chains) || 0
+    })) : [];
+    const summary = ruleset && ruleset.summary || {
+      tableCount: tables.length,
+      chainCount: tables.reduce((sum, item) => sum + (item.chains.length || item.chainCountFallback || 0), 0),
+      baseChainCount: 0,
+      ruleCount: 0,
+      setCount: 0,
+      dnatCount: 0,
+      hooks: [],
+      dropHits: []
+    };
+    const countsByCategory = { all: tables.length, host: 0, container: 0, other: 0 };
+    for (const table of tables) countsByCategory[nftOwnerCategory(table)] += 1;
+    const visibleTables = filterNftTables(tables, category, query);
+    const searching = Boolean(String(query || "").trim());
+    const keyHooks = (Array.isArray(summary.hooks) ? summary.hooks : []).filter((item) => item.hook === "input" || item.hook === "forward" || item.hook === "output" || item.hasDropPolicy);
+    const dropHits = (Array.isArray(summary.dropHits) ? summary.dropHits : []).filter((hit) => category === "all" || nftOwnerCategory(hit) === category);
     return h(
       "div",
-      { "data-cm-card": "" },
-      h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "nftables（" + data.tables.length + " 张表）"),
+      { "data-cm-fw": "" },
+      /* ── 1. 摘要、默认策略与检索条 ── */
       h(
         "div",
-        { "data-cm-dim": "", style: { marginBottom: "8px", fontSize: "var(--cm-f-xs)" } },
-        "这里只读骨架。改防火墙能一下把自己关在外面，所以本面板不做写；要看全文用下面的「复制规则」。"
-      ),
-      ...data.tables.map((table) => h(
-        "div",
-        { key: table.family + table.name, "data-cm-netrow": "" },
+        { "data-cm-card": "" },
         h(
           "div",
-          { style: { display: "flex", gap: "8px", alignItems: "center" } },
-          h("strong", null, table.name),
-          h("span", { "data-cm-dim": "" }, table.family),
+          { "data-cm-line": "" },
+          h(Glyph, { name: "shield", size: 14 }),
+          h("strong", null, "防火墙"),
+          h(
+            "span",
+            { "data-cm-dim": "" },
+            "nftables 只读 · " + summary.tableCount + " 张表 · " + summary.ruleCount + " 条规则" + (summary.dnatCount > 0 ? " · " + summary.dnatCount + " 条 NAT" : "")
+          ),
           h("div", { "data-cm-grow": "" }),
-          h("span", { "data-cm-dim": "" }, table.chains + " 条链")
+          data.at ? h("span", { "data-cm-hint": "", "data-cm-mono": "" }, jobClock(data.at)) : null,
+          onRefresh ? h("button", { "data-cm-btn": "", "data-cm-compact": "", disabled: loading, onClick: onRefresh }, loading ? "读取中…" : "刷新") : null,
+          data.raw && onCopyRaw ? h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: onCopyRaw }, copied ? "已复制" : "复制") : null,
+          data.raw && onDownloadRaw ? h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: onDownloadRaw }, "下载 .nft") : null
         ),
-        table.managedBy ? h("div", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, "由 " + table.managedBy + " 管，别手改") : null
-      )),
-      data.raw ? h("button", {
-        "data-cm-btn": "",
-        onClick: () => downloadText("nft-ruleset.txt", data.raw)
-      }, "复制规则全文") : null
+        keyHooks.length > 0 ? h(
+          "div",
+          { "data-cm-fw-policies": "" },
+          ...keyHooks.map((item) => h(
+            "span",
+            {
+              key: item.hook,
+              "data-cm-fw-policy": "",
+              "data-tone": item.hasDropPolicy ? "warn" : "on",
+              title: item.chains.map((c) => c.family + "/" + c.table + " (" + c.policy + ")").join(" · ")
+            },
+            h(Dot, { tone: item.hasDropPolicy ? "warn" : "on" }),
+            (NFT_HOOK_LABELS[item.hook] || item.hook) + " · " + (item.hasDropPolicy ? "默认拦截" : "默认放行")
+          ))
+        ) : null,
+        data.rawTruncated ? h(
+          "div",
+          { "data-cm-warn": "", style: { marginTop: "var(--cm-s2)" } },
+          "规则全文超过 200 KB，下载或复制的 .nft 已被截断；如需完整导出请在宿主机执行 sudo nft list ruleset。"
+        ) : null,
+        h(
+          "div",
+          { "data-cm-fw-toolbar": "" },
+          h(
+            "div",
+            { "data-cm-chips": "" },
+            ...[
+              ["all", "全部"],
+              ["host", "宿主"],
+              ["container", "容器"],
+              ["other", "托管"]
+            ].filter((pair) => pair[0] === "all" || countsByCategory[pair[0]] > 0).map((pair) => h("button", {
+              key: pair[0],
+              "data-cm-chip": "",
+              ...category === pair[0] ? { "data-on": "" } : {},
+              onClick: () => onChangeCategory && onChangeCategory(pair[0])
+            }, pair[1] + "（" + countsByCategory[pair[0]] + "）"))
+          ),
+          h("input", {
+            "data-cm-input": "",
+            "data-cm-fw-search": "",
+            value: query,
+            placeholder: "搜索端口、链名、规则或集合…",
+            onChange: (e) => onChangeQuery && onChangeQuery(e.target.value)
+          }),
+          query && onChangeQuery ? h("button", { "data-cm-btn": "", "data-cm-compact": "", onClick: () => onChangeQuery("") }, "清空") : null
+        )
+      ),
+      /* ── 2. 近期拦截（仅当有实际丢包命中且未搜索时，最多 3 条紧凑行） ── */
+      dropHits.length > 0 && !searching ? h(
+        "div",
+        { "data-cm-card": "" },
+        h(
+          "div",
+          { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+          "近期拦截（" + dropHits.length + "）",
+          h("div", { "data-cm-grow": "" }),
+          h("span", { "data-cm-hint": "" }, "点一行定位规则链")
+        ),
+        h(
+          "div",
+          { "data-cm-fw-hits": "" },
+          ...dropHits.slice(0, 3).map((hit, index) => h(
+            "button",
+            {
+              key: hit.family + "/" + hit.table + "/" + hit.chain + "#" + index,
+              "data-cm-fw-hitrow": "",
+              title: hit.text,
+              onClick: () => onChangeQuery && onChangeQuery(hit.chain)
+            },
+            h("span", { "data-cm-fw-verdict": "", "data-tone": "bad" }, hit.logPrefix || hit.verdict),
+            h("span", { "data-cm-mono": "" }, hit.family + "/" + hit.table + " · " + hit.chain),
+            h("span", { "data-cm-grow": "" }),
+            h("span", { "data-cm-mono": "", "data-cm-dim": "" }, hit.packets + " 包 · " + sizeText(hit.bytes))
+          ))
+        )
+      ) : null,
+      /* ── 3. 规则表（宿主在前、容器次之、托管在后；原生 details） ── */
+      visibleTables.length === 0 ? h(
+        "div",
+        { "data-cm-card": "" },
+        h("div", { "data-cm-dim": "" }, tables.length === 0 ? "当前没有加载任何 nftables 规则表。" : "没有匹配当前筛选条件的规则。")
+      ) : h(
+        "div",
+        { "data-cm-fw-tables": "" },
+        ...visibleTables.map((table) => {
+          const chains = Array.isArray(table.chains) ? table.chains : [];
+          const sets = Array.isArray(table.sets) ? table.sets : [];
+          const flowtables = Array.isArray(table.flowtables) ? table.flowtables : [];
+          const activeChains = chains.filter((chain) => chain.rules && chain.rules.length > 0 || chain.isBase && chain.policy === "drop" || searching).sort((left, right) => {
+            if (left.isBase !== right.isBase) return left.isBase ? -1 : 1;
+            return left.name.localeCompare(right.name);
+          });
+          const hiddenEmptyCount = chains.length - activeChains.length;
+          const badgeText = table.managedBy ? compactManagedBy(table.managedBy) : NFT_OWNER_LABELS[table.owner] || table.owner;
+          return h(
+            "details",
+            {
+              key: nftTableKey(table) + (searching ? ":search" : ":base"),
+              "data-cm-details": "",
+              "data-cm-fw-table": "",
+              open: searching ? true : void 0
+            },
+            h(
+              "summary",
+              null,
+              h(
+                "span",
+                { "data-cm-fw-summary": "" },
+                h("strong", { "data-cm-mono": "" }, table.family + " " + table.name),
+                h("span", {
+                  "data-cm-fw-owner": "",
+                  "data-owner": nftOwnerCategory(table)
+                }, badgeText),
+                h("span", { "data-cm-grow": "" }),
+                h(
+                  "span",
+                  { "data-cm-dim": "", "data-cm-mono": "" },
+                  searching && table.matchCount > 0 ? "命中 " + table.matchCount + " 项" : (table.ruleCount || 0) + " 条规则" + (sets.length > 0 ? " · " + sets.length + " 集合" : "")
+                )
+              )
+            ),
+            h(
+              "div",
+              { "data-cm-fw-tbody": "" },
+              activeChains.length === 0 ? h(
+                "div",
+                { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+                hiddenEmptyCount > 0 ? "仅有 " + hiddenEmptyCount + " 条空链（默认放行）。" : "此表没有规则。"
+              ) : activeChains.map((chain) => h(
+                "div",
+                { key: chain.name, "data-cm-fw-chain": "" },
+                h(
+                  "div",
+                  { "data-cm-line": "", "data-cm-fw-chead": "" },
+                  h("strong", { "data-cm-mono": "" }, chain.name),
+                  chain.isBase && chain.hook ? h(
+                    "span",
+                    { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+                    NFT_HOOK_LABELS[chain.hook] || chain.hook
+                  ) : null,
+                  chain.isBase && chain.policy ? h("span", {
+                    "data-cm-fw-verdict": "",
+                    "data-tone": chain.policy === "drop" ? "warn" : "on"
+                  }, "policy " + chain.policy) : null,
+                  h("div", { "data-cm-grow": "" }),
+                  h(
+                    "span",
+                    { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)" } },
+                    (chain.rules || []).length + " 条"
+                  )
+                ),
+                (chain.rules || []).length === 0 ? h("div", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, "无规则，走默认策略") : h(
+                  "div",
+                  { "data-cm-fw-rules": "" },
+                  ...(chain.rules || []).map((rule, idx) => h(
+                    "div",
+                    { key: idx, "data-cm-fw-rule": "" },
+                    h("span", { "data-cm-fw-verdict": "", "data-tone": nftVerdictTone(rule.verdict) }, rule.verdict || "rule"),
+                    h("span", { "data-cm-mono": "", "data-cm-fw-ruletext": "" }, rule.text),
+                    rule.packets > 0 ? h("span", { "data-cm-mono": "", "data-cm-fw-counter": "" }, rule.packets + " 包") : null
+                  ))
+                )
+              )),
+              hiddenEmptyCount > 0 && activeChains.length > 0 ? h(
+                "div",
+                { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+                "另有 " + hiddenEmptyCount + " 条空链（默认放行）已折叠。"
+              ) : null,
+              flowtables.length > 0 ? h(
+                "div",
+                { "data-cm-dim": "", "data-cm-mono": "", style: { fontSize: "var(--cm-f-xs)" } },
+                "flowtable: " + flowtables.map((ft) => ft.name + (ft.devices?.length ? " (" + ft.devices.join(", ") + ")" : "")).join(" · ")
+              ) : null,
+              sets.length > 0 ? h(
+                "div",
+                { "data-cm-fw-sets": "" },
+                ...sets.map((item) => h(
+                  "details",
+                  { key: item.kind + ":" + item.name, "data-cm-details": "", style: { marginBottom: "var(--cm-s1)" } },
+                  h(
+                    "summary",
+                    null,
+                    "@" + item.name + "（" + item.elementCount + " 项）"
+                  ),
+                  item.elements.length === 0 ? h("div", { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } }, "空集合") : h(
+                    "div",
+                    { "data-cm-fw-setelems": "" },
+                    ...item.elements.map((elem, idx) => h("span", { key: idx, "data-cm-tip": "" }, elem)),
+                    item.elementCount > item.elements.length ? h(
+                      "span",
+                      { "data-cm-dim": "", style: { fontSize: "var(--cm-f-xs)" } },
+                      "… 共 " + item.elementCount + " 项"
+                    ) : null
+                  )
+                ))
+              ) : null
+            )
+          );
+        })
+      )
     );
+  }
+  function FirewallPane({ onToast } = {}) {
+    const [state, setState] = react_default.useState({ loading: true, data: null, error: null });
+    const [category, setCategory] = react_default.useState("all");
+    const [query, setQuery] = react_default.useState("");
+    const [copied, setCopied] = react_default.useState(false);
+    const mountedRef = react_default.useRef(true);
+    const seqRef = react_default.useRef(0);
+    const copyTimerRef = react_default.useRef(null);
+    react_default.useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+        seqRef.current += 1;
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      };
+    }, []);
+    const load = react_default.useCallback(async () => {
+      const seq = seqRef.current + 1;
+      seqRef.current = seq;
+      setState((prev) => ({ loading: true, data: prev.data, error: null }));
+      try {
+        const value = await jget("/net/firewall");
+        if (!mountedRef.current || seqRef.current !== seq) return;
+        setState({ loading: false, data: value, error: null });
+      } catch (e) {
+        if (!mountedRef.current || seqRef.current !== seq) return;
+        setState((prev) => ({ loading: false, data: prev.data, error: e && e.message ? e.message : String(e) }));
+      }
+    }, []);
+    react_default.useEffect(() => {
+      load();
+    }, [load]);
+    const copyRaw = async () => {
+      const raw = state.data && state.data.raw ? state.data.raw : "";
+      if (!raw) return;
+      const ok = await copyText(raw);
+      if (!mountedRef.current) return;
+      if (ok) {
+        setCopied(true);
+        if (onToast) onToast("nftables 规则全文已复制");
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => {
+          copyTimerRef.current = null;
+          if (mountedRef.current) setCopied(false);
+        }, 2e3);
+      } else if (onToast) {
+        onToast({ bad: true, text: "复制失败，可点右侧「下载 .nft」保存" });
+      }
+    };
+    return h(FirewallView, {
+      data: state.data,
+      loading: state.loading,
+      error: state.error,
+      category,
+      query,
+      copied,
+      onChangeCategory: setCategory,
+      onChangeQuery: setQuery,
+      onRefresh: load,
+      onCopyRaw: () => {
+        void copyRaw();
+      },
+      onDownloadRaw: () => {
+        if (state.data && state.data.raw) downloadText("nft-ruleset.nft", state.data.raw);
+      }
+    });
   }
   function DiagnosePane() {
     const [target, setTarget] = react_default.useState("");
@@ -4354,6 +4971,1101 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
       ),
       h("div", { "data-cm-term": "", ref: hostRef }, overlay)
     );
+  }
+
+  // src/client/system-monitor.js
+  var LIVE_POLL_MS = 5e3;
+  var MAX_BACKOFF_MS = 3e4;
+  var WARMUP_DELAY_MS = 650;
+  var MAX_WARMUP_ROUNDS = 2;
+  var THERMAL_WARN_C = 65;
+  var THERMAL_BAD_C = 80;
+  var PSI_WARN_PERCENT = 5;
+  var PSI_BAD_PERCENT = 20;
+  var PSI_FULL_BAD_PERCENT = 5;
+  var MAX_HOTSPOT_ROWS = 8;
+  var ENV_LABELS = {
+    host: "宿主机",
+    systemd: "systemd 服务",
+    podman: "Podman 容器内",
+    docker: "Docker 容器内",
+    container: "容器内"
+  };
+  function computePollBackoffMs(baseMs, failures, maxMs = MAX_BACKOFF_MS) {
+    const count = Math.max(0, Math.floor(Number(failures) || 0));
+    if (count === 0) return baseMs;
+    return Math.min(maxMs, baseMs * 2 ** Math.min(count, 4));
+  }
+  function createMonitorPoller(options) {
+    const opts = options || {};
+    const fetchSnapshot = opts.fetchSnapshot;
+    const onWarmupDone = opts.onWarmupDone;
+    const isHidden = opts.isHidden || (() => typeof document !== "undefined" && Boolean(document.hidden));
+    const schedule = opts.schedule || ((fn, delayMs) => setTimeout(fn, delayMs));
+    const cancelSchedule = opts.cancelSchedule || ((id) => clearTimeout(id));
+    const createAbortController = opts.createAbortController || (() => typeof AbortController === "function" ? new AbortController() : null);
+    const baseMs = opts.baseMs ?? LIVE_POLL_MS;
+    const warmupMs = opts.warmupMs ?? WARMUP_DELAY_MS;
+    const maxBackoffMs = opts.maxBackoffMs ?? MAX_BACKOFF_MS;
+    const maxWarmupRounds = opts.maxWarmupRounds ?? MAX_WARMUP_ROUNDS;
+    let disposed = false;
+    let live = opts.initialLive !== false;
+    let pendingInitial = false;
+    let pollSeq = 0;
+    let timer = null;
+    let controller = null;
+    let warmupRounds = 0;
+    let failures = 0;
+    const clearTimer = () => {
+      if (timer !== null) {
+        cancelSchedule(timer);
+        timer = null;
+      }
+    };
+    const poll = async (force, showSpin, { manual = false } = {}) => {
+      if (disposed) return null;
+      if (!manual && isHidden()) {
+        clearTimer();
+        return null;
+      }
+      pendingInitial = false;
+      clearTimer();
+      if (controller) controller.abort();
+      const seq = ++pollSeq;
+      const current = createAbortController();
+      controller = current;
+      let data = null;
+      try {
+        data = await fetchSnapshot(force, current ? current.signal : void 0, showSpin);
+      } catch {
+        data = null;
+      } finally {
+        if (controller === current) controller = null;
+      }
+      if (disposed || current && current.signal.aborted || seq !== pollSeq) return null;
+      if (data) {
+        failures = 0;
+        const hasCpuSample = Boolean(
+          data.cpu && data.cpu.usagePercent !== null && data.cpu.usagePercent !== void 0
+        );
+        if (hasCpuSample) {
+          warmupRounds = 0;
+          if (onWarmupDone) onWarmupDone(false);
+        } else if (!data.cpu || warmupRounds >= maxWarmupRounds) {
+          if (onWarmupDone) onWarmupDone(true);
+        }
+      } else {
+        failures += 1;
+      }
+      if (!live || isHidden()) return data;
+      const needsWarmup = Boolean(
+        data && data.cpu && (data.cpu.usagePercent === null || data.cpu.usagePercent === void 0) && warmupRounds < maxWarmupRounds
+      );
+      const delay = needsWarmup ? warmupMs : computePollBackoffMs(baseMs, failures, maxBackoffMs);
+      clearTimer();
+      timer = schedule(() => {
+        timer = null;
+        if (disposed || !live || isHidden()) return;
+        if (needsWarmup) warmupRounds += 1;
+        void poll(needsWarmup, false);
+      }, delay);
+      return data;
+    };
+    return {
+      start() {
+        if (disposed) return;
+        if (isHidden()) {
+          pendingInitial = true;
+          return;
+        }
+        pendingInitial = false;
+        void poll(false, false);
+      },
+      setLive(nextLive) {
+        const normalized = Boolean(nextLive);
+        if (normalized === live) return;
+        live = normalized;
+        if (!live) {
+          clearTimer();
+          return;
+        }
+        if (!disposed && !isHidden()) {
+          pendingInitial = false;
+          void poll(false, false);
+        }
+      },
+      refreshManual() {
+        if (disposed) return Promise.resolve(null);
+        return poll(true, true, { manual: true });
+      },
+      handleVisibilityChange() {
+        if (disposed) return;
+        if (isHidden()) {
+          clearTimer();
+          return;
+        }
+        if (live || pendingInitial) {
+          pendingInitial = false;
+          void poll(false, false);
+        }
+      },
+      dispose() {
+        disposed = true;
+        pendingInitial = false;
+        clearTimer();
+        if (controller) {
+          controller.abort();
+          controller = null;
+        }
+      }
+    };
+  }
+  function formatRateText(bytesPerSec) {
+    if (bytesPerSec === null || bytesPerSec === void 0 || !Number.isFinite(Number(bytesPerSec))) return "—";
+    return sizeText(Number(bytesPerSec)) + "/s";
+  }
+  function formatFreqMhz(mhz) {
+    const value = Number(mhz);
+    if (!Number.isFinite(value) || value <= 0) return "";
+    return value >= 1e3 ? (value / 1e3).toFixed(2) + " GHz" : Math.round(value) + " MHz";
+  }
+  function classifyPsiLevel(pressure) {
+    if (!pressure || !pressure.cpu && !pressure.memory && !pressure.io) return "none";
+    const someValues = [
+      pressure.cpu && pressure.cpu.some ? pressure.cpu.some.avg10 : 0,
+      pressure.memory && pressure.memory.some ? pressure.memory.some.avg10 : 0,
+      pressure.io && pressure.io.some ? pressure.io.some.avg10 : 0
+    ].map(Number).filter(Number.isFinite);
+    const fullValues = [
+      pressure.memory && pressure.memory.full ? pressure.memory.full.avg10 : 0,
+      pressure.io && pressure.io.full ? pressure.io.full.avg10 : 0
+    ].map(Number).filter(Number.isFinite);
+    const maxSome = someValues.length ? Math.max(...someValues) : 0;
+    const maxFull = fullValues.length ? Math.max(...fullValues) : 0;
+    if (maxSome >= PSI_BAD_PERCENT || maxFull >= PSI_FULL_BAD_PERCENT) return "bad";
+    if (maxSome >= PSI_WARN_PERCENT || maxFull >= 1) return "warn";
+    return "ok";
+  }
+  function thermalTone(sensor) {
+    if (!sensor || sensor.celsius === null || sensor.celsius === void 0) return "off";
+    const value = Number(sensor.celsius);
+    if (!Number.isFinite(value)) return "off";
+    const maxVal = sensor && sensor.maxCelsius !== null && sensor.maxCelsius !== void 0 ? Number(sensor.maxCelsius) : NaN;
+    const critVal = sensor && sensor.critCelsius !== null && sensor.critCelsius !== void 0 ? Number(sensor.critCelsius) : NaN;
+    const hwLimit = Number.isFinite(maxVal) && maxVal > 0 ? maxVal : Number.isFinite(critVal) && critVal > 0 ? critVal : null;
+    const badLimit = hwLimit !== null ? Math.min(THERMAL_BAD_C, hwLimit) : THERMAL_BAD_C;
+    const warnLimit = Math.min(THERMAL_WARN_C, Math.max(0, badLimit - 10));
+    if (value >= badLimit) return "bad";
+    if (value >= warnLimit) return "warn";
+    return "on";
+  }
+  var VIRTUAL_IFACE_PATTERN = /^(?:veth|podman|cni-podman|docker|br-|virbr|lxcbr|cni|flannel|cali|kube|dummy|tunl|sit|ip6tnl)/i;
+  function summarizeNetworkFallback(network) {
+    const list = Array.isArray(network) ? network : [];
+    const candidates = [];
+    const errorInterfaces = [];
+    for (const iface of list) {
+      if (!iface || !iface.name) continue;
+      const isVirtual = Boolean(iface.virtual) || VIRTUAL_IFACE_PATTERN.test(iface.name);
+      const errors = (Number(iface.rxErrors) || 0) + (Number(iface.txErrors) || 0);
+      const dropped = (Number(iface.rxDropped) || 0) + (Number(iface.txDropped) || 0);
+      if (errors > 0 || dropped > 0) errorInterfaces.push({ name: iface.name, errors, dropped });
+      if (iface.internal || isVirtual) continue;
+      candidates.push(iface);
+    }
+    const physicalSet = candidates.filter((iface) => iface.physical === true && !iface.stacked);
+    const nonStackedSet = physicalSet.length > 0 ? physicalSet : candidates.filter((iface) => !iface.stacked);
+    const aggregateSet = nonStackedSet.length > 0 ? nonStackedSet : candidates;
+    let rxSum = 0;
+    let txSum = 0;
+    let hasRate = false;
+    let activePrimaryCount = 0;
+    for (const iface of aggregateSet) {
+      if (iface.linkUp === true || iface.operState === "up") activePrimaryCount += 1;
+      if (iface.rxBytesPerSec !== null && iface.rxBytesPerSec !== void 0 && Number.isFinite(Number(iface.rxBytesPerSec))) {
+        rxSum += Number(iface.rxBytesPerSec);
+        hasRate = true;
+      }
+      if (iface.txBytesPerSec !== null && iface.txBytesPerSec !== void 0 && Number.isFinite(Number(iface.txBytesPerSec))) {
+        txSum += Number(iface.txBytesPerSec);
+        hasRate = true;
+      }
+    }
+    errorInterfaces.sort((a, b) => b.errors + b.dropped - (a.errors + a.dropped));
+    return {
+      rxBytesPerSec: hasRate ? rxSum : null,
+      txBytesPerSec: hasRate ? txSum : null,
+      primaryCount: aggregateSet.length,
+      activePrimaryCount,
+      totalCount: list.length,
+      errorInterfaces: errorInterfaces.slice(0, 6)
+    };
+  }
+  function extractNumericSeries(list, pick) {
+    const out = [];
+    for (const item of Array.isArray(list) ? list : []) {
+      if (!item) continue;
+      const raw = pick(item);
+      if (raw === null || raw === void 0 || raw === "") continue;
+      const num = Number(raw);
+      if (Number.isFinite(num)) out.push(num);
+    }
+    return out;
+  }
+  function peakOf(series) {
+    let max = -Infinity;
+    for (const value of series) {
+      if (value > max) max = value;
+    }
+    return max;
+  }
+  function formatMonitorSummary(snapshot, workloadSummary) {
+    if (!snapshot) return "";
+    const host = snapshot.host || {};
+    const cpu = snapshot.cpu || {};
+    const mem = snapshot.memory || {};
+    const load = cpu.load || {};
+    const lines = [
+      "主机：" + (host.hostname || "—") + " · " + (host.osPrettyName || "—") + "（" + (ENV_LABELS[host.environment] || host.environment || "宿主机") + "）",
+      "内核：" + (host.kernelRelease || "—") + " · " + (host.arch || "—") + (host.uptimeSeconds ? " · 已运行 " + formatUptime(host.uptimeSeconds) : ""),
+      "CPU：" + (cpu.model || "—") + "（" + (cpu.logicalCores || "?") + " 核" + (cpu.usagePercent !== null && cpu.usagePercent !== void 0 ? "，当前 " + cpu.usagePercent.toFixed(1) + "%" : "") + "；负载 " + Number(load.one || 0).toFixed(2) + " / " + Number(load.five || 0).toFixed(2) + " / " + Number(load.fifteen || 0).toFixed(2) + "）",
+      "内存：" + sizeText(mem.usedBytes) + " / " + sizeText(mem.totalBytes) + "（" + Number(mem.usedPercent || 0).toFixed(1) + "%，可用 " + sizeText(mem.availableBytes) + "）"
+    ];
+    if (mem.swapTotalBytes > 0) {
+      lines.push("Swap：" + sizeText(mem.swapUsedBytes) + " / " + sizeText(mem.swapTotalBytes) + "（" + Number(mem.swapPercent || 0).toFixed(1) + "%）");
+    }
+    if (snapshot.pressure) {
+      const p = snapshot.pressure;
+      const parts = [];
+      if (p.cpu && p.cpu.some) parts.push("CPU some=" + p.cpu.some.avg10 + "%");
+      if (p.memory && p.memory.some) parts.push("内存 some=" + p.memory.some.avg10 + "%" + (p.memory.full ? "/full=" + p.memory.full.avg10 + "%" : ""));
+      if (p.io && p.io.some) parts.push("IO some=" + p.io.some.avg10 + "%" + (p.io.full ? "/full=" + p.io.full.avg10 + "%" : ""));
+      if (parts.length > 0) lines.push("PSI 压力（10s）：" + parts.join(" · "));
+    }
+    if (snapshot.kernel) {
+      const k = snapshot.kernel;
+      const kParts = [];
+      if (k.conntrack) {
+        kParts.push("conntrack " + k.conntrack.count + (k.conntrack.max ? "/" + k.conntrack.max + "（" + k.conntrack.usedPercent + "%）" : ""));
+      }
+      if (k.fileHandles) {
+        kParts.push("文件句柄 " + k.fileHandles.allocated + (k.fileHandles.max ? "/" + k.fileHandles.max : " / 不限"));
+      }
+      if (k.ipForward !== null && k.ipForward !== void 0) {
+        kParts.push("IPv4 转发 " + (k.ipForward ? "已开启" : "未开启"));
+      }
+      if (kParts.length > 0) lines.push("内核容量：" + kParts.join(" · "));
+    }
+    const netSummary = snapshot.networkSummary || summarizeNetworkFallback(snapshot.network);
+    if (netSummary.primaryCount > 0) {
+      lines.push("网络总吞吐：↓ " + formatRateText(netSummary.rxBytesPerSec) + "  ↑ " + formatRateText(netSummary.txBytesPerSec) + "（活动主口 " + netSummary.activePrimaryCount + "/" + netSummary.primaryCount + "）");
+    }
+    for (const disk of (snapshot.disks || []).slice(0, 8)) {
+      const roleText = disk.roles && disk.roles.length > 0 ? "[" + disk.roles.join(",") + "] " : "";
+      lines.push("磁盘 " + disk.mountPoint + "：" + roleText + sizeText(disk.usedBytes) + " / " + sizeText(disk.totalBytes) + "（" + Number(disk.usedPercent || 0).toFixed(1) + "%，剩余 " + sizeText(disk.availableBytes) + "）");
+    }
+    if (workloadSummary) {
+      lines.push("容器：运行中 " + workloadSummary.running + " / 共 " + workloadSummary.total + "（可用节点 " + workloadSummary.nodesReady + "/" + workloadSummary.nodesTotal + "）");
+    }
+    return lines.join("\n");
+  }
+  function collectHotspots(liveByNode, nodes, sortBy) {
+    const nodeMap = /* @__PURE__ */ new Map();
+    for (const node of Array.isArray(nodes) ? nodes : []) nodeMap.set(node.id, node);
+    const items = [];
+    if (liveByNode && typeof liveByNode.entries === "function") {
+      for (const [nodeId, entry] of liveByNode.entries()) {
+        const node = nodeMap.get(nodeId);
+        const rows = entry && Array.isArray(entry.rows) ? entry.rows : [];
+        for (const row of rows) {
+          if (!row || !row.name) continue;
+          items.push({
+            nodeId,
+            nodeLabel: node ? node.label : nodeId,
+            nodeKind: node ? node.kind : "podman",
+            name: row.name,
+            cpuPercent: Number(row.cpuPercent) || 0,
+            memUsed: Number(row.memUsed) || 0,
+            memLimit: Number(row.memLimit) || 0,
+            memPercent: Number(row.memPercent) || 0,
+            pids: Number(row.pids) || 0,
+            oomKills: Number(row.oomKills) || 0,
+            memHighEvents: Number(row.memHighEvents) || 0,
+            cpuThrottledCount: Number(row.cpuThrottledCount) || 0
+          });
+        }
+      }
+    }
+    return items.sort((left, right) => {
+      if (sortBy === "mem") {
+        const diff2 = right.memUsed - left.memUsed;
+        return diff2 !== 0 ? diff2 : right.cpuPercent - left.cpuPercent;
+      }
+      const diff = right.cpuPercent - left.cpuPercent;
+      return diff !== 0 ? diff : right.memUsed - left.memUsed;
+    }).slice(0, MAX_HOTSPOT_ROWS);
+  }
+  function renderPsiRow(label, entry, hideFull) {
+    if (!entry || !entry.some) {
+      return h(
+        "div",
+        { key: label, "data-cm-mon-psirow": "" },
+        h("span", { "data-cm-dim": "" }, label),
+        h("span", { "data-cm-dim": "" }, "—")
+      );
+    }
+    const some = entry.some;
+    const full = !hideFull && entry.full ? entry.full : null;
+    return h(
+      "div",
+      { key: label, "data-cm-mon-psirow": "" },
+      h("span", { "data-cm-mon-psilabel": "" }, label),
+      h(
+        "span",
+        { "data-cm-mono": "", "data-cm-mon-psival": "" },
+        "some ",
+        Number(some.avg10).toFixed(1),
+        "% / ",
+        Number(some.avg60).toFixed(1),
+        "%",
+        full ? " · full " + Number(full.avg10).toFixed(1) + "%" : ""
+      )
+    );
+  }
+  function SystemMonitorView(props) {
+    const {
+      snapshot,
+      loading,
+      refreshing,
+      error,
+      liveRefresh,
+      warmupDone,
+      showPerCore,
+      hotspotSort,
+      workloadSummary,
+      hotspots,
+      hostHistory,
+      activeMinutes,
+      onToggleLive,
+      onRefresh,
+      onCopySummary,
+      onTogglePerCore,
+      onChangeHotspotSort,
+      onChangeMinutes,
+      onOpenWorkload,
+      onOpenHostNet
+    } = props || {};
+    const isLive = liveRefresh !== false;
+    const sortMode = hotspotSort || "cpu";
+    const summary = workloadSummary || { total: 0, running: 0, nodesTotal: 0, nodesReady: 0, podmanTotal: 0, lxcTotal: 0 };
+    const hotspotRows = Array.isArray(hotspots) ? hotspots : [];
+    const minutes = Number(activeMinutes) || 60;
+    if (loading && !snapshot) {
+      return h(
+        "div",
+        { "data-cm-mon": "" },
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h("div", { "data-cm-dim": "" }, "正在读取宿主机内核指标…"),
+          h("div", { "data-cm-skeleton": "" }, h("div", { key: "a" }), h("div", { key: "b" }))
+        )
+      );
+    }
+    if (!snapshot) {
+      return h(
+        "div",
+        { "data-cm-mon": "" },
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h("div", { "data-cm-warn": "" }, "读不到宿主机监控数据：", error || "未知错误"),
+          h(
+            "div",
+            { "data-cm-actions": "", style: { marginTop: "var(--cm-s3)" } },
+            h("button", { "data-cm-btn": "", "data-primary": "", onClick: onRefresh }, "重试")
+          )
+        )
+      );
+    }
+    const host = snapshot.host || {};
+    const cpu = snapshot.cpu || {};
+    const mem = snapshot.memory || {};
+    const load = cpu.load || {};
+    const pressure = snapshot.pressure || null;
+    const kernel = snapshot.kernel || null;
+    const cgroup = snapshot.cgroup || null;
+    const disks = Array.isArray(snapshot.disks) ? snapshot.disks : [];
+    const diskIo = Array.isArray(snapshot.diskIo) ? snapshot.diskIo : [];
+    const network = Array.isArray(snapshot.network) ? snapshot.network : [];
+    const netSummary = snapshot.networkSummary || summarizeNetworkFallback(network);
+    const thermals = Array.isArray(snapshot.thermals) ? snapshot.thermals : [];
+    const runtimeInfo = snapshot.runtime || {};
+    const cpuReady = cpu.usagePercent !== null && cpu.usagePercent !== void 0;
+    const cpuVal = cpuReady ? Number(cpu.usagePercent).toFixed(1) : warmupDone || !isLive ? "—" : "采样中";
+    const cpuDetailParts = [];
+    if (cpu.userPercent !== null && cpu.userPercent !== void 0) cpuDetailParts.push("用户 " + Number(cpu.userPercent).toFixed(1) + "%");
+    if (cpu.systemPercent !== null && cpu.systemPercent !== void 0) cpuDetailParts.push("内核 " + Number(cpu.systemPercent).toFixed(1) + "%");
+    if (cpu.iowaitPercent !== null && cpu.iowaitPercent !== void 0 && cpu.iowaitPercent > 0) {
+      cpuDetailParts.push("IO 等待 " + Number(cpu.iowaitPercent).toFixed(1) + "%");
+    }
+    if (cpu.stealPercent !== null && cpu.stealPercent !== void 0 && cpu.stealPercent >= 0.5) {
+      cpuDetailParts.push("宿主机抢占 " + Number(cpu.stealPercent).toFixed(1) + "%");
+    }
+    const freqParts = [
+      cpu.logicalCores ? cpu.logicalCores + " 核" : "",
+      cpu.curSpeedMhz ? formatFreqMhz(cpu.curSpeedMhz) : cpu.maxSpeedMhz ? "最高 " + formatFreqMhz(cpu.maxSpeedMhz) : "",
+      cpu.governor || ""
+    ].filter(Boolean);
+    const psiLevel = classifyPsiLevel(pressure);
+    const psiHeadline = psiLevel === "none" ? "未开启" : psiLevel === "bad" ? "资源争用" : psiLevel === "warn" ? "轻微等待" : "平稳";
+    const psiTone = psiLevel === "bad" ? "bad" : psiLevel === "warn" ? "warn" : psiLevel === "ok" ? "on" : "off";
+    const seriesRaw = hostHistory && Array.isArray(hostHistory.series) ? hostHistory.series : [];
+    const loadSeries = extractNumericSeries(seriesRaw, (pt) => pt.load);
+    const memSeries = extractNumericSeries(seriesRaw, (pt) => pt.memPercent);
+    const cpuSeries = extractNumericSeries(seriesRaw, (pt) => pt.cpuPercent);
+    const cgroupParts = [];
+    if (cgroup && cgroup.memoryLimitBytes) {
+      const curText = cgroup.memoryCurrentBytes !== null && cgroup.memoryCurrentBytes !== void 0 ? sizeText(cgroup.memoryCurrentBytes) + " / " : "";
+      cgroupParts.push("内存 " + curText + sizeText(cgroup.memoryLimitBytes));
+    }
+    if (cgroup && cgroup.cpuQuotaCores) {
+      cgroupParts.push("CPU " + cgroup.cpuQuotaCores + " 核");
+    }
+    if (cgroup && cgroup.memoryOomKills > 0) {
+      cgroupParts.push("OOM ×" + cgroup.memoryOomKills);
+    }
+    return h(
+      "div",
+      { "data-cm-mon": "" },
+      /* ── 1. 宿主摘要与控制条 ── */
+      h(
+        "div",
+        { "data-cm-card": "", "data-cm-mon-head": "" },
+        h(
+          "div",
+          { "data-cm-line": "" },
+          h("strong", { "data-cm-heroname": "" }, host.hostname || "本机"),
+          h("span", { "data-cm-tag": "" }, ENV_LABELS[host.environment] || host.environment || "宿主机"),
+          h(
+            "span",
+            { "data-cm-dim": "" },
+            [host.osPrettyName, host.kernelRelease ? "内核 " + host.kernelRelease : "", host.arch, host.uptimeSeconds ? "已运行 " + formatUptime(host.uptimeSeconds) : ""].filter(Boolean).join(" · ")
+          ),
+          h("div", { "data-cm-grow": "" }),
+          snapshot.collectedAt ? h("span", { "data-cm-hint": "", "data-cm-mono": "" }, jobClock(snapshot.collectedAt)) : null,
+          h("button", {
+            "data-cm-chip": "",
+            ...isLive ? { "data-on": "" } : {},
+            onClick: onToggleLive
+          }, isLive ? "实时刷新开" : "已暂停刷新"),
+          h("button", {
+            "data-cm-btn": "",
+            "data-cm-compact": "",
+            disabled: refreshing,
+            onClick: onRefresh
+          }, refreshing ? "采样中…" : "立即采样"),
+          h("button", {
+            "data-cm-btn": "",
+            "data-cm-compact": "",
+            onClick: onCopySummary
+          }, "复制摘要")
+        ),
+        error ? h("div", { "data-cm-warn": "", style: { marginTop: "var(--cm-s2)" } }, "刷新受阻，正在退避重试：", error) : null
+      ),
+      /* ── 2. 核心四格遥测（CPU / 内存 / PSI 压力 / 宿主概况） ── */
+      h(
+        "div",
+        { "data-cm-mon-kpis": "" },
+        // CPU 格
+        h(
+          "div",
+          { key: "cpu", "data-cm-tile": "" },
+          h(
+            "div",
+            { "data-cm-tilehead": "" },
+            h("span", { "data-cm-tileicon": "" }, h(Glyph, { name: "activity", size: 13 })),
+            "CPU",
+            h("div", { "data-cm-grow": "" }),
+            Array.isArray(cpu.perCorePercent) && cpu.perCorePercent.length > 0 ? h("button", {
+              "data-cm-mon-link": "",
+              onClick: onTogglePerCore
+            }, showPerCore ? "收起各核" : "各核") : null
+          ),
+          h(
+            "div",
+            { "data-cm-big": "", key: String(cpuVal) },
+            cpuVal,
+            cpuReady ? h("span", { "data-cm-bigunit": "" }, "%") : null
+          ),
+          h(
+            "div",
+            { "data-cm-tilesub": "" },
+            cpuDetailParts.length > 0 ? cpuDetailParts.join(" · ") : warmupDone || !isLive ? cpu.model || "—" : "正在建立差值基线…"
+          ),
+          h(
+            "div",
+            { "data-cm-tilesub": "" },
+            "负载 " + Number(load.one || 0).toFixed(2) + " / " + Number(load.five || 0).toFixed(2) + " / " + Number(load.fifteen || 0).toFixed(2) + (freqParts.length ? " · " + freqParts.join(" · ") : "")
+          ),
+          cpuReady ? h(Meter, { percent: cpu.usagePercent, tall: true }) : null
+        ),
+        // 内存与 Swap 格
+        h(
+          "div",
+          { key: "mem", "data-cm-tile": "" },
+          h(
+            "div",
+            { "data-cm-tilehead": "" },
+            h("span", { "data-cm-tileicon": "" }, h(Glyph, { name: "cpu", size: 13 })),
+            "内存"
+          ),
+          h(
+            "div",
+            { "data-cm-big": "", key: String(mem.usedPercent || 0) },
+            Number(mem.usedPercent || 0).toFixed(1),
+            h("span", { "data-cm-bigunit": "" }, "%")
+          ),
+          h("div", { "data-cm-tilesub": "" }, sizeText(mem.usedBytes) + " / " + sizeText(mem.totalBytes)),
+          h(
+            "div",
+            { "data-cm-tilesub": "" },
+            "可用 " + sizeText(mem.availableBytes) + (mem.cachedBytes !== null && mem.cachedBytes !== void 0 ? " · 缓存 " + sizeText(mem.cachedBytes) : "") + (mem.dirtyBytes && mem.dirtyBytes >= 1024 * 1024 ? " · 脏页 " + sizeText(mem.dirtyBytes) : "")
+          ),
+          h(Meter, { percent: mem.usedPercent, tall: true }),
+          mem.swapTotalBytes > 0 ? h(
+            "div",
+            { "data-cm-mon-swap": "" },
+            h("span", { "data-cm-dim": "" }, "Swap " + sizeText(mem.swapUsedBytes) + " / " + sizeText(mem.swapTotalBytes) + "（" + Number(mem.swapPercent || 0).toFixed(0) + "%）"),
+            h(Meter, { percent: mem.swapPercent })
+          ) : null
+        ),
+        // PSI 内核压力格
+        h(
+          "div",
+          { key: "psi", "data-cm-tile": "" },
+          h(
+            "div",
+            { "data-cm-tilehead": "" },
+            h("span", { "data-cm-tileicon": "" }, h(Glyph, { name: "gauge", size: 13 })),
+            "内核压力 PSI",
+            h("div", { "data-cm-grow": "" }),
+            h(Dot, { tone: psiTone })
+          ),
+          h("div", { "data-cm-big": "", "data-cm-mon-psistate": "", "data-tone": psiTone }, psiHeadline),
+          pressure ? h(
+            "div",
+            { "data-cm-mon-psilist": "" },
+            renderPsiRow("CPU", pressure.cpu, true),
+            renderPsiRow("内存", pressure.memory, false),
+            renderPsiRow("IO", pressure.io, false)
+          ) : h("div", { "data-cm-tilesub": "" }, "当前环境未暴露 /proc/pressure（内核未开启或权限受限）")
+        ),
+        // 容器宿主与插件状态格
+        h(
+          "div",
+          { key: "host-summary", "data-cm-tile": "" },
+          h(
+            "div",
+            { "data-cm-tilehead": "" },
+            h("span", { "data-cm-tileicon": "" }, h(Glyph, { name: "boxes", size: 13 })),
+            "运行时概况"
+          ),
+          h(
+            "div",
+            { "data-cm-big": "" },
+            String(summary.running),
+            h("span", { "data-cm-bigunit": "" }, " / " + summary.total + " 运行中")
+          ),
+          h(
+            "div",
+            { "data-cm-tilesub": "" },
+            "节点 " + summary.nodesReady + "/" + summary.nodesTotal + " · Podman " + summary.podmanTotal + " · LXC " + summary.lxcTotal
+          ),
+          cgroupParts.length > 0 ? h("div", { "data-cm-tilesub": "" }, "cgroup 限额：" + cgroupParts.join(" · ")) : h(
+            "div",
+            { "data-cm-tilesub": "" },
+            "插件内存 " + sizeText(runtimeInfo.rssBytes) + (runtimeInfo.uptimeSeconds ? " · 已运行 " + formatUptime(runtimeInfo.uptimeSeconds) : "")
+          )
+        )
+      ),
+      /* ── 2.5 可展开每核 CPU 分布 ── */
+      showPerCore && Array.isArray(cpu.perCorePercent) && cpu.perCorePercent.length > 0 ? h(
+        "div",
+        { "data-cm-card": "" },
+        h(
+          "div",
+          { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+          "各逻辑核占用（" + cpu.perCorePercent.length + " 核）",
+          cpu.procsRunning !== null && cpu.procsRunning !== void 0 ? h("span", { "data-cm-hint": "" }, "可运行队列 " + cpu.procsRunning + (cpu.procsBlocked ? " · IO 阻塞 " + cpu.procsBlocked : "")) : null
+        ),
+        h(
+          "div",
+          { "data-cm-mon-cores": "" },
+          ...cpu.perCorePercent.map((pct, index) => {
+            const coreId = Array.isArray(cpu.perCoreIds) && Number.isInteger(cpu.perCoreIds[index]) ? cpu.perCoreIds[index] : index;
+            return h(
+              "div",
+              { key: "c" + coreId, "data-cm-mon-core": "" },
+              h(
+                "div",
+                { "data-cm-line": "" },
+                h("span", { "data-cm-mono": "", "data-cm-dim": "" }, "C" + coreId),
+                h("div", { "data-cm-grow": "" }),
+                h("span", { "data-cm-mono": "" }, Number(pct).toFixed(0) + "%")
+              ),
+              h(Meter, { percent: pct })
+            );
+          })
+        )
+      ) : null,
+      /* ── 3. 宿主历史趋势 ── */
+      h(
+        "div",
+        { "data-cm-card": "" },
+        h(
+          "div",
+          { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+          "宿主趋势",
+          h("div", { "data-cm-grow": "" }),
+          h(
+            "div",
+            { "data-cm-range": "" },
+            ...[["60", "1h"], ["360", "6h"], ["1440", "24h"]].map((entry) => h("button", {
+              key: entry[0],
+              "data-cm-rangeitem": "",
+              ...String(minutes) === entry[0] ? { "data-on": "" } : {},
+              onClick: () => onChangeMinutes && onChangeMinutes(Number(entry[0]))
+            }, entry[1]))
+          )
+        ),
+        loadSeries.length >= 2 || memSeries.length >= 2 || cpuSeries.length >= 2 ? h(
+          "div",
+          { "data-cm-mon-trends": "" },
+          h(
+            "div",
+            { key: "t-load", "data-cm-tile": "" },
+            h(
+              "div",
+              { "data-cm-tilehead": "" },
+              "1 分钟负载",
+              h("div", { "data-cm-grow": "" }),
+              h("span", { "data-cm-mono": "" }, loadSeries.length >= 2 ? "峰值 " + peakOf(loadSeries).toFixed(2) : "—")
+            ),
+            h(HostSpark, { series: loadSeries })
+          ),
+          h(
+            "div",
+            { key: "t-mem", "data-cm-tile": "" },
+            h(
+              "div",
+              { "data-cm-tilehead": "" },
+              "内存占用（%）",
+              h("div", { "data-cm-grow": "" }),
+              h("span", { "data-cm-mono": "" }, memSeries.length >= 2 ? "峰值 " + peakOf(memSeries).toFixed(1) + "%" : "—")
+            ),
+            h(HostSpark, { series: memSeries })
+          ),
+          cpuSeries.length >= 2 ? h(
+            "div",
+            { key: "t-cpu", "data-cm-tile": "" },
+            h(
+              "div",
+              { "data-cm-tilehead": "" },
+              "CPU 占用（%）",
+              h("div", { "data-cm-grow": "" }),
+              h("span", { "data-cm-mono": "" }, "峰值 " + peakOf(cpuSeries).toFixed(1) + "%")
+            ),
+            h(HostSpark, { series: cpuSeries })
+          ) : null
+        ) : h("div", { "data-cm-dim": "" }, "历史采样点不足（服务端每 30 秒落盘一次，稍等片刻即可出曲线）。")
+      ),
+      /* ── 4. 主体双栏：存储挂载 & 块设备 IO  |  容器资源热点 ── */
+      h(
+        "div",
+        { "data-cm-mon-grid": "" },
+        // 存储挂载 + 块 IO
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h(
+            "div",
+            { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+            h(Glyph, { name: "disk", size: 13 }),
+            "存储挂载与磁盘 IO",
+            h("div", { "data-cm-grow": "" }),
+            h("span", { "data-cm-hint": "" }, disks.length + " 个持久化挂载")
+          ),
+          disks.length === 0 ? h("div", { "data-cm-dim": "" }, "没有可读的持久化挂载。") : h(
+            "div",
+            { "data-cm-mon-list": "" },
+            ...disks.map((disk) => h(
+              "div",
+              { key: disk.mountPoint, "data-cm-mon-diskrow": "" },
+              h(
+                "div",
+                { "data-cm-line": "" },
+                h("span", { "data-cm-mono": "", "data-cm-mon-mount": "" }, disk.mountPoint),
+                disk.fsType ? h("span", { "data-cm-tip": "" }, disk.fsType) : null,
+                ...(disk.roles || []).map((role) => h("span", { key: role, "data-cm-mon-role": "" }, role)),
+                h("div", { "data-cm-grow": "" }),
+                h("span", { "data-cm-mono": "" }, Number(disk.usedPercent || 0).toFixed(1) + "%")
+              ),
+              h(
+                "div",
+                { "data-cm-dim": "", "data-cm-mon-meta": "" },
+                sizeText(disk.usedBytes) + " / " + sizeText(disk.totalBytes) + " · 可用 " + sizeText(disk.availableBytes) + (disk.device ? " · " + disk.device : "")
+              ),
+              h(Meter, { percent: disk.usedPercent })
+            ))
+          ),
+          diskIo.length > 0 ? h(
+            "div",
+            { "data-cm-mon-sub": "" },
+            h("div", { "data-cm-ghead": "", style: { paddingLeft: 0 } }, "块设备实时 IO（/proc/diskstats）"),
+            ...diskIo.map((dev) => h(
+              "div",
+              { key: dev.name, "data-cm-mon-iorow": "" },
+              h("span", { "data-cm-mono": "" }, dev.name),
+              h(
+                "span",
+                { "data-cm-mono": "", "data-cm-dim": "" },
+                "读 " + formatRateText(dev.readBytesPerSec) + " · 写 " + formatRateText(dev.writeBytesPerSec)
+              ),
+              h("div", { "data-cm-grow": "" }),
+              h(
+                "span",
+                { "data-cm-mono": "", "data-cm-dim": "" },
+                (dev.busyPercent !== null && dev.busyPercent !== void 0 ? "繁忙 " + Number(dev.busyPercent).toFixed(0) + "%" : warmupDone || !isLive ? "—" : "采样中") + (dev.inFlight > 0 ? " · 队列 " + dev.inFlight : "")
+              )
+            ))
+          ) : null
+        ),
+        // 容器资源热点
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h(
+            "div",
+            { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+            h(Glyph, { name: "boxes", size: 13 }),
+            "容器资源热点",
+            h("div", { "data-cm-grow": "" }),
+            h(
+              "div",
+              { "data-cm-range": "" },
+              h("button", {
+                "data-cm-rangeitem": "",
+                ...sortMode === "cpu" ? { "data-on": "" } : {},
+                onClick: () => onChangeHotspotSort && onChangeHotspotSort("cpu")
+              }, "按 CPU"),
+              h("button", {
+                "data-cm-rangeitem": "",
+                ...sortMode === "mem" ? { "data-on": "" } : {},
+                onClick: () => onChangeHotspotSort && onChangeHotspotSort("mem")
+              }, "按内存")
+            )
+          ),
+          hotspotRows.length === 0 ? h("div", { "data-cm-dim": "" }, "当前没有运行中的容器，或各节点实时占用尚未回传。") : h(
+            "div",
+            { "data-cm-mon-list": "" },
+            ...hotspotRows.map((item) => h(
+              "button",
+              {
+                key: item.nodeId + "/" + item.name,
+                "data-cm-mon-hotrow": "",
+                onClick: () => onOpenWorkload && onOpenWorkload(item.nodeId, item.name, item.nodeKind)
+              },
+              h(
+                "div",
+                { "data-cm-mon-hotmain": "" },
+                h(
+                  "div",
+                  { "data-cm-line": "" },
+                  h("strong", null, item.name),
+                  h("span", { "data-cm-tip": "" }, item.nodeLabel),
+                  item.oomKills > 0 ? h("span", { "data-cm-mon-alert": "", "data-tone": "bad" }, "OOM ×" + item.oomKills) : null,
+                  item.oomKills === 0 && item.memHighEvents > 0 ? h("span", { "data-cm-mon-alert": "", "data-tone": "warn" }, "内存受压") : null,
+                  item.cpuThrottledCount > 0 ? h("span", { "data-cm-mon-alert": "", "data-tone": "warn" }, "限流 " + item.cpuThrottledCount) : null,
+                  h("div", { "data-cm-grow": "" }),
+                  h("span", { "data-cm-mono": "" }, "CPU " + item.cpuPercent.toFixed(1) + "%"),
+                  h(
+                    "span",
+                    { "data-cm-mono": "", "data-cm-dim": "" },
+                    sizeText(item.memUsed) + (item.memLimit > 0 ? " / " + sizeText(item.memLimit) : "")
+                  )
+                ),
+                item.memLimit > 0 ? h(Meter, { percent: item.memPercent }) : null
+              )
+            ))
+          )
+        )
+      ),
+      /* ── 5. 底栏双卡：宿主内核与网络总览（不重复罗列网卡表）  |  硬件温度与系统细节 ── */
+      h(
+        "div",
+        { "data-cm-mon-grid": "" },
+        // 容器宿主内核容量与网络总吞吐
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h(
+            "div",
+            { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+            h(Glyph, { name: "network", size: 13 }),
+            "内核容量与网络总览",
+            h("div", { "data-cm-grow": "" }),
+            onOpenHostNet ? h("button", {
+              "data-cm-mon-link": "",
+              onClick: () => onOpenHostNet("interfaces")
+            }, "管理网卡 →") : null,
+            onOpenHostNet ? h("button", {
+              "data-cm-mon-link": "",
+              onClick: () => onOpenHostNet("firewall")
+            }, "防火墙 →") : null
+          ),
+          // 聚合主网卡吞吐：完整接口/IP/邻居/NM 连接留给「宿主网络 → 网卡」
+          h(
+            "div",
+            { "data-cm-mon-kblock": "" },
+            h(
+              "div",
+              { "data-cm-line": "" },
+              h("span", { "data-cm-dim": "" }, "主网卡聚合吞吐"),
+              h("span", { "data-cm-tip": "" }, "活动 " + netSummary.activePrimaryCount + "/" + netSummary.primaryCount + " · 共 " + netSummary.totalCount + " 口"),
+              h("div", { "data-cm-grow": "" }),
+              h("span", { "data-cm-mono": "" }, "↓ " + formatRateText(netSummary.rxBytesPerSec) + "  ↑ " + formatRateText(netSummary.txBytesPerSec))
+            ),
+            netSummary.errorInterfaces && netSummary.errorInterfaces.length > 0 ? h(
+              "div",
+              { "data-cm-mon-errlist": "" },
+              ...netSummary.errorInterfaces.map((item) => h(
+                "div",
+                { key: item.name, "data-cm-mon-krow": "" },
+                h(Dot, { tone: "off" }),
+                h("span", { "data-cm-mono": "" }, item.name),
+                h("div", { "data-cm-grow": "" }),
+                h(
+                  "span",
+                  { "data-cm-mono": "", "data-cm-dim": "" },
+                  [
+                    item.errors > 0 ? t("累计错误 ") + item.errors : "",
+                    item.dropped > 0 ? t("累计丢包 ") + item.dropped : ""
+                  ].filter(Boolean).join(" · ")
+                )
+              ))
+            ) : h("div", { "data-cm-dim": "", "data-cm-mon-meta": "" }, "各接口无错包/丢包；单口详情与配置请前往「宿主网络 → 网卡」。")
+          ),
+          // Linux 容器宿主内核容量：conntrack / file-nr / ip_forward
+          kernel ? h(
+            "div",
+            { "data-cm-mon-sub": "" },
+            kernel.conntrack ? h(
+              "div",
+              { "data-cm-mon-kblock": "" },
+              h(
+                "div",
+                { "data-cm-line": "" },
+                h("span", { "data-cm-dim": "" }, "连接跟踪 conntrack"),
+                h("div", { "data-cm-grow": "" }),
+                h(
+                  "span",
+                  { "data-cm-mono": "" },
+                  kernel.conntrack.count + (kernel.conntrack.max ? " / " + kernel.conntrack.max + "（" + Number(kernel.conntrack.usedPercent || 0).toFixed(1) + "%）" : "")
+                )
+              ),
+              kernel.conntrack.usedPercent !== null && kernel.conntrack.usedPercent !== void 0 ? h(Meter, { percent: kernel.conntrack.usedPercent }) : null
+            ) : null,
+            kernel.fileHandles ? h(
+              "div",
+              { "data-cm-mon-krow": "" },
+              h("span", { "data-cm-dim": "" }, "系统文件句柄（file-nr）"),
+              h("div", { "data-cm-grow": "" }),
+              h(
+                "span",
+                { "data-cm-mono": "" },
+                kernel.fileHandles.allocated + (kernel.fileHandles.max ? " / " + kernel.fileHandles.max : " / 不限")
+              )
+            ) : null,
+            kernel.ipForward !== null && kernel.ipForward !== void 0 ? h(
+              "div",
+              { "data-cm-mon-krow": "" },
+              h("span", { "data-cm-dim": "" }, "IPv4 路由转发（ip_forward）"),
+              h("div", { "data-cm-grow": "" }),
+              h(Dot, { tone: kernel.ipForward ? "on" : "warn" }),
+              h("span", { "data-cm-mono": "" }, kernel.ipForward ? "已开启" : "未开启")
+            ) : null
+          ) : null
+        ),
+        // 硬件温度 + 系统运行时折叠
+        h(
+          "div",
+          { "data-cm-card": "" },
+          h(
+            "div",
+            { "data-cm-ghead": "", style: { paddingLeft: 0 } },
+            h(Glyph, { name: "thermometer", size: 13 }),
+            "硬件温度"
+          ),
+          thermals.length === 0 ? h("div", { "data-cm-dim": "" }, "当前环境未暴露硬件温度传感器（虚拟机或容器内常见）。") : h(
+            "div",
+            { "data-cm-mon-list": "" },
+            ...thermals.map((sensor) => {
+              const tone = thermalTone(sensor);
+              const limitLabel = sensor.maxCelsius ? "上限 " + sensor.maxCelsius + "℃" : sensor.critCelsius ? "临界 " + sensor.critCelsius + "℃" : "";
+              return h(
+                "div",
+                { key: sensor.label, "data-cm-mon-thermrow": "" },
+                h(Dot, { tone }),
+                h("span", null, sensor.label),
+                h("div", { "data-cm-grow": "" }),
+                limitLabel ? h("span", { "data-cm-dim": "", "data-cm-mono": "" }, limitLabel) : null,
+                h("span", { "data-cm-mono": "", "data-cm-mon-temp": "", "data-tone": tone }, Number(sensor.celsius).toFixed(1) + "℃")
+              );
+            })
+          ),
+          h(
+            "details",
+            { "data-cm-details": "", style: { marginTop: "var(--cm-s4)", marginBottom: 0 } },
+            h("summary", null, "主机与插件运行时信息"),
+            kv([
+              ["型号", host.machineModel || "—"],
+              ["内核版本", host.kernelVersion || host.kernelRelease || "—"],
+              ["时区", host.timezone || "—"],
+              ["CPU 型号", cpu.model || "—"],
+              ["指标来源", [cpu.source ? "CPU:" + cpu.source : "", mem.source ? "内存:" + mem.source : ""].filter(Boolean).join(" · ") || "—"],
+              ["Node / PID", (runtimeInfo.nodeVersion || "—") + " / " + (runtimeInfo.pid || "—")],
+              ["V8 堆 / RSS", sizeText(runtimeInfo.heapUsedBytes) + " / " + sizeText(runtimeInfo.rssBytes)],
+              ["历史存储", runtimeInfo.metrics ? runtimeInfo.metrics.samples + " 条 · " + sizeText(runtimeInfo.metrics.bytes) + "（留 " + runtimeInfo.metrics.keepDays + " 天）" : "—"]
+            ])
+          )
+        )
+      )
+    );
+  }
+  function SystemMonitorPane({
+    nodes,
+    workloads,
+    liveByNode,
+    hostHistory,
+    hostMinutes,
+    onChangeMinutes,
+    onOpenWorkload,
+    onOpenHostNet,
+    onToast
+  }) {
+    const safeNodes = Array.isArray(nodes) ? nodes : [];
+    const safeWorkloads = Array.isArray(workloads) ? workloads : [];
+    const activeMinutes = Number(hostMinutes) || 60;
+    const [snapshot, setSnapshot] = react_default.useState(null);
+    const [loading, setLoading] = react_default.useState(true);
+    const [refreshing, setRefreshing] = react_default.useState(false);
+    const [liveRefresh, setLiveRefresh] = react_default.useState(true);
+    const [warmupDone, setWarmupDone] = react_default.useState(false);
+    const [showPerCore, setShowPerCore] = react_default.useState(false);
+    const [hotspotSort, setHotspotSort] = react_default.useState("cpu");
+    const [error, setError] = react_default.useState("");
+    const mountedRef = react_default.useRef(true);
+    const seqRef = react_default.useRef(0);
+    const liveRefreshRef = react_default.useRef(liveRefresh);
+    const pollerRef = react_default.useRef(null);
+    react_default.useEffect(() => {
+      mountedRef.current = true;
+      return () => {
+        mountedRef.current = false;
+        seqRef.current += 1;
+      };
+    }, []);
+    const fetchSnapshot = react_default.useCallback(async (force, signal, showSpin) => {
+      const seq = seqRef.current + 1;
+      seqRef.current = seq;
+      if (showSpin) setRefreshing(true);
+      try {
+        const data = await jget("/system" + (force ? "?refresh=1" : ""), { signal });
+        if (!mountedRef.current || seqRef.current !== seq) return null;
+        setSnapshot(data);
+        setError("");
+        return data;
+      } catch (err) {
+        if (!mountedRef.current || signal && signal.aborted || seqRef.current !== seq) return null;
+        setError(err && err.message ? err.message : String(err));
+        return null;
+      } finally {
+        if (mountedRef.current && seqRef.current === seq) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    }, []);
+    react_default.useEffect(() => {
+      const poller = createMonitorPoller({
+        fetchSnapshot,
+        onWarmupDone: setWarmupDone,
+        initialLive: liveRefreshRef.current
+      });
+      pollerRef.current = poller;
+      poller.start();
+      const onVisibility = () => {
+        poller.handleVisibilityChange();
+      };
+      if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
+      return () => {
+        poller.dispose();
+        if (pollerRef.current === poller) pollerRef.current = null;
+        if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+      };
+    }, [fetchSnapshot]);
+    function handleToggleLive() {
+      const next = !liveRefreshRef.current;
+      liveRefreshRef.current = next;
+      setLiveRefresh(next);
+      if (pollerRef.current) pollerRef.current.setLive(next);
+    }
+    function handleManualRefresh() {
+      if (pollerRef.current) void pollerRef.current.refreshManual();
+    }
+    const workloadSummary = react_default.useMemo(() => ({
+      total: safeWorkloads.length,
+      running: safeWorkloads.filter((item) => item && item.state === "running").length,
+      nodesTotal: safeNodes.length,
+      nodesReady: safeNodes.filter((item) => item && item.available).length,
+      podmanTotal: safeWorkloads.filter((item) => item && item.runtime === "podman").length,
+      lxcTotal: safeWorkloads.filter((item) => item && item.runtime === "lxc").length
+    }), [safeWorkloads, safeNodes]);
+    const hotspots = react_default.useMemo(
+      () => collectHotspots(liveByNode, safeNodes, hotspotSort),
+      [liveByNode, safeNodes, hotspotSort]
+    );
+    async function copySummary() {
+      const summaryText = formatMonitorSummary(snapshot, workloadSummary);
+      if (!summaryText) return;
+      const ok = await copyText(summaryText);
+      if (onToast) onToast(ok ? "宿主监控摘要已复制" : { bad: true, text: "复制失败，请稍后重试" });
+    }
+    return h(SystemMonitorView, {
+      snapshot,
+      loading,
+      refreshing,
+      error,
+      liveRefresh,
+      warmupDone,
+      showPerCore,
+      hotspotSort,
+      workloadSummary,
+      hotspots,
+      hostHistory,
+      activeMinutes,
+      onToggleLive: handleToggleLive,
+      onRefresh: handleManualRefresh,
+      onCopySummary: () => {
+        void copySummary();
+      },
+      onTogglePerCore: () => setShowPerCore((prev) => !prev),
+      onChangeHotspotSort: setHotspotSort,
+      onChangeMinutes,
+      onOpenWorkload,
+      onOpenHostNet
+    });
   }
 
   // src/client/podman.js
@@ -8648,7 +10360,8 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     }, [snap]);
     const liveByNode = useStats(liveNodeIds);
     const [hostMinutes, setHostMinutes] = react_default.useState(60);
-    const hostHistory = useHostHistory(liveNodeId, hostMinutes);
+    const historyNodeId = liveNodeId || (liveNodeIds[0] || "");
+    const hostHistory = useHostHistory(historyNodeId, hostMinutes);
     const [netEditing, setNetEditing] = react_default.useState("");
     const hostNet = useHostNet();
     const lxcBridges = react_default.useMemo(() => {
@@ -9292,7 +11005,11 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
           { "data-cm-ghead": "", style: { paddingLeft: 0 } },
           "这台机",
           h("div", { "data-cm-grow": "" }),
-          h("span", { "data-cm-hint": "" }, sparkLabel)
+          h("span", { "data-cm-hint": "" }, sparkLabel),
+          h("button", {
+            "data-cm-mon-link": "",
+            onClick: () => setView("monitor")
+          }, "完整监控 →")
         ),
         h(
           "div",
@@ -9960,11 +11677,11 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
         setTab("overview");
       }
     });
-    const pageTabs = view === "capability" ? [] : view === "lxc" ? LXC_TABS : view === "host" ? HOST_TABS : PODMAN_TABS;
-    const pageTab = view === "capability" ? "report" : view === "lxc" ? lxcTab : view === "host" ? hostTab : podmanTab;
+    const pageTabs = view === "capability" || view === "monitor" ? [] : view === "lxc" ? LXC_TABS : view === "host" ? HOST_TABS : PODMAN_TABS;
+    const pageTab = view === "capability" ? "report" : view === "monitor" ? "overview" : view === "lxc" ? lxcTab : view === "host" ? hostTab : podmanTab;
     const setPageTab = view === "lxc" ? setLxcTab : view === "host" ? setHostTab : setPodmanTab;
     function subTabBar() {
-      if (view === "activity" || view === "capability") return null;
+      if (view === "activity" || view === "capability" || view === "monitor") return null;
       return h(
         "div",
         { "data-cm-tabs": "", "data-cm-subtabs": "" },
@@ -10008,10 +11725,31 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
           }
         });
       }
+    } else if (view === "monitor") {
+      bodyPane = h(SystemMonitorPane, {
+        nodes,
+        workloads: containers,
+        liveByNode,
+        hostHistory,
+        hostMinutes,
+        onChangeMinutes: setHostMinutes,
+        onOpenWorkload: (nodeId, ref, kind) => {
+          setView(kind === "lxc" ? "lxc" : "podman");
+          if (kind === "lxc") setLxcTab("containers");
+          else setPodmanTab("containers");
+          setSelected({ node: nodeId, ref });
+          setTab("overview");
+        },
+        onOpenHostNet: (subTab) => {
+          setView("host");
+          setHostTab(subTab || "interfaces");
+        },
+        onToast: setToast
+      });
     } else if (view === "capability") {
       bodyPane = h(CapabilityPane, { nodes, onToast: setToast });
     } else if (view === "host") {
-      bodyPane = pageTab === "interfaces" ? h(HostInterfacesView, { hostNet, busy, run, editing: netEditing, onEdit: setNetEditing }) : pageTab === "routes" ? h(HostRoutesView, { hostNet }) : pageTab === "dns" ? h(HostDnsView, { hostNet, busy, run }) : pageTab === "firewall" ? h(FirewallPane, {}) : h(DiagnosePane, {});
+      bodyPane = pageTab === "interfaces" ? h(HostInterfacesView, { hostNet, busy, run, editing: netEditing, onEdit: setNetEditing }) : pageTab === "routes" ? h(HostRoutesView, { hostNet }) : pageTab === "dns" ? h(HostDnsView, { hostNet, busy, run }) : pageTab === "firewall" ? h(FirewallPane, { onToast: setToast }) : h(DiagnosePane, {});
     } else {
       bodyPane = h(ActivityPane, {});
     }
