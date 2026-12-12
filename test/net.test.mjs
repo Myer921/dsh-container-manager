@@ -322,6 +322,57 @@ test('parseNftRuleset：处理 stderr 托管告警、多行 vmap、转义引号�
   assert.equal(parsed.summary.dropHits.length, 0)
 })
 
+test('parseNftRuleset：按 NAT 语句语法与连字符边界判定动作，不误判 ct status 与 ICMP redirect 且覆盖四类 NAT', () => {
+  const sample = [
+    'table inet mixed_nat {',
+    '\tchain prerouting {',
+    '\t\ttype nat hook prerouting priority dstnat; policy accept;',
+    '\t\ttcp dport 8080 dnat ip to 192.0.2.10:8080',
+    '\t\ttcp dport 3128 redirect to :8128',
+    '\t\ttcp dport 8081 redirect',
+    '\t\tct status { confirmed, assured } dnat ip to 192.0.2.11:8443',
+    '\t\tdnat ip6 to [2001:db8::1]:443',
+    '\t\tdnat to :8080',
+    '\t\tdnat ip to ip saddr map @nat_map',
+    '\t\txt target "DNAT"',
+    '\t}',
+    '\tchain postrouting {',
+    '\t\ttype nat hook postrouting priority srcnat; policy accept;',
+    '\t\tip saddr 198.51.100.0/24 oifname "eth0" masquerade',
+    '\t\tip saddr 203.0.113.0/24 oifname "eth0" snat ip prefix to 192.0.2.0/24',
+    '\t\tct status dnat snat to 192.0.2.2',
+    '\t}',
+    '\tchain forward {',
+    '\t\ttype filter hook forward priority filter; policy accept;',
+    '\t\tct status dnat accept',
+    '\t\tct status dnat counter packets 99 bytes 1234 drop',
+    '\t\tct status & (dnat | snat) == (dnat | snat) accept',
+    '\t\tct status & 0x30 == dnat accept',
+    '\t\tct status expected,seen-reply,dnat counter packets 7 bytes 420 drop',
+    '\t\tct status dnat-done,dnat accept',
+    '\t\tct status @nat_flags accept',
+    '\t\ticmp type redirect counter packets 5 bytes 300 drop',
+    '\t\ticmp type <= redirect counter packets 3 bytes 180 drop',
+    '\t\ticmpv6 type nd-redirect accept',
+    '\t}',
+    '}',
+  ].join('\n')
+
+  const parsed = parseNftRuleset(sample)
+  const table = parsed.tables[0]
+  const pre = table.chains.find(c => c.name === 'prerouting')
+  const post = table.chains.find(c => c.name === 'postrouting')
+  const fwd = table.chains.find(c => c.name === 'forward')
+
+  assert.deepEqual(pre.rules.map(r => r.verdict), ['dnat', 'redirect', 'redirect', 'dnat', 'dnat', 'dnat', 'dnat', 'dnat'])
+  assert.deepEqual(post.rules.map(r => r.verdict), ['masquerade', 'snat', 'snat'])
+  assert.deepEqual(fwd.rules.map(r => r.verdict), ['accept', 'drop', 'accept', 'accept', 'drop', 'accept', 'accept', 'drop', 'drop', 'accept'])
+
+  assert.equal(parsed.summary.dnatCount, 11)
+  assert.equal(parsed.summary.dropHits.length, 4)
+  assert.deepEqual(parsed.summary.dropHits.map(hit => hit.packets), [99, 7, 5, 3])
+})
+
 test('parseConnectionFields：按下标对，空行也是空值', () => {
   const fields = parseConnectionFields([
     'Ethernet connection 1',
