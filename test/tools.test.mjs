@@ -88,7 +88,7 @@ test('host_monitor 渲染首采缺失速率为 — 而非 0 B/s，并正确格�
   assert.match(rendered, /sda 读 — \/ 写 —/)
   assert.match(rendered, /eth0 ↓ — ↑ 2\.0 KB\/s/)
   assert.match(rendered, /打开句柄 12000 \/ 不限/)
-  assert.match(rendered, /网卡异常计数：wg0（错包 42 \/ 丢包 3）/)
+  assert.match(rendered, /网卡累计异常：wg0（错包 42 \/ 丢包 3）/)
   assert.doesNotMatch(rendered, /0 B\/s/)
 })
 

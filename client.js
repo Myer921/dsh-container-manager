@@ -1814,6 +1814,8 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
     "系统 DNS（/etc/resolv.conf）": "System DNS (/etc/resolv.conf)",
     系统镜像缓存: "System image cache",
     累计: "Total",
+    "累计丢包 ": "Cumulative drops ",
+    "累计错误 ": "Cumulative errors ",
     "终端写入失败：": "Terminal write failed:",
     终端出错: "Terminal error",
     绑核: "CPU pinning",
@@ -5833,15 +5835,15 @@ a[data-cm-portpill]:hover{background:var(--cm-accent);color:var(--cm-on-accent);
               ...netSummary.errorInterfaces.map((item) => h(
                 "div",
                 { key: item.name, "data-cm-mon-krow": "" },
-                h(Dot, { tone: "warn" }),
+                h(Dot, { tone: "off" }),
                 h("span", { "data-cm-mono": "" }, item.name),
                 h("div", { "data-cm-grow": "" }),
                 h(
                   "span",
                   { "data-cm-mono": "", "data-cm-dim": "" },
                   [
-                    item.errors > 0 ? "错误 " + item.errors : "",
-                    item.dropped > 0 ? "丢包 " + item.dropped : ""
+                    item.errors > 0 ? t("累计错误 ") + item.errors : "",
+                    item.dropped > 0 ? t("累计丢包 ") + item.dropped : ""
                   ].filter(Boolean).join(" · ")
                 )
               ))

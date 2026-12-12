@@ -1,5 +1,5 @@
 import React from 'react'
-import { h, jget } from './runtime.js'
+import { h, jget, t } from './runtime.js'
 import { copyText, formatUptime, jobClock, sizeText } from './format.js'
 import { Dot, Glyph, HostSpark, Meter, kv } from './ui.js'
 
@@ -763,13 +763,13 @@ export function SystemMonitorView(props) {
           netSummary.errorInterfaces && netSummary.errorInterfaces.length > 0
             ? h('div', { 'data-cm-mon-errlist': '' },
               ...netSummary.errorInterfaces.map(item => h('div', { key: item.name, 'data-cm-mon-krow': '' },
-                h(Dot, { tone: 'warn' }),
+                h(Dot, { tone: 'off' }),
                 h('span', { 'data-cm-mono': '' }, item.name),
                 h('div', { 'data-cm-grow': '' }),
                 h('span', { 'data-cm-mono': '', 'data-cm-dim': '' },
                   [
-                    item.errors > 0 ? '错误 ' + item.errors : '',
-                    item.dropped > 0 ? '丢包 ' + item.dropped : '',
+                    item.errors > 0 ? t('累计错误 ') + item.errors : '',
+                    item.dropped > 0 ? t('累计丢包 ') + item.dropped : '',
                   ].filter(Boolean).join(' · ')))))
             : h('div', { 'data-cm-dim': '', 'data-cm-mon-meta': '' }, '各接口无错包/丢包；单口详情与配置请前往「宿主网络 → 网卡」。')),
 

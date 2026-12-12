@@ -836,6 +836,8 @@
   "系统 DNS（/etc/resolv.conf）": "System DNS (/etc/resolv.conf)",
   "系统镜像缓存": "System image cache",
   "累计": "Total",
+  "累计丢包 ": "Cumulative drops ",
+  "累计错误 ": "Cumulative errors ",
   "终端写入失败：": "Terminal write failed:",
   "终端出错": "Terminal error",
   "绑核": "CPU pinning",
