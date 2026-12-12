@@ -430,6 +430,26 @@ test('firewallSummary：成功时给表、失败时说清原因', async () => {
   const slow = await firewallSummary({ exec: fakeExec({ 'nft list ruleset': { timedOut: true, code: null } }) })
   assert.equal(slow.ok, false)
   assert.match(slow.reason, /超时/)
+
+  let seenOptions = null
+  const overflow = await firewallSummary({
+    exec: async (_cmd, _args, opts) => {
+      seenOptions = opts
+      return {
+        code: null,
+        stdout: 'table ip filter {\n',
+        stderr: '# Warning: table ip filter is managed by iptables-nft, do not touch!\n',
+        timedOut: false,
+        missing: false,
+        maxBufferExceeded: true,
+      }
+    },
+  })
+  assert.equal(seenOptions?.maxBuffer, 16 * 1024 * 1024)
+  assert.equal(overflow.ok, false)
+  assert.equal(overflow.rulesetTruncated, true)
+  assert.equal(overflow.reason, 'nft 规则集输出超出 16 MB 缓冲区上限，无法完整解析；请在宿主机执行 sudo nft list ruleset 查看。')
+  assert.deepEqual(overflow.tables, [])
 })
 
 test('diagnose：通的、不通的、乱填的都分开', async () => {
