@@ -196,3 +196,63 @@ test('WebSocket 使用传入 Peer，并继续原有的参数校验', async (t) =
   assert.match(socket.writes[0], /^HTTP\/1\.1 400 Bad Request/)
   assert.equal(seen.connectionReads, 0)
 })
+
+test('remote Peer 升级终端 WebSocket 被 owner 守卫拒绝', async (t) => {
+  const seen = setup(t)
+  const route = seen.upgrades.find(item => item.path === '/api/container-manager/terminal')
+  assert.ok(route)
+
+  const socket = makeSocket()
+  route.handler({
+    method: 'GET',
+    url: '/api/container-manager/terminal?node=local-podman',
+    headers: {
+      host: '127.0.0.1:3085',
+      origin: 'http://127.0.0.1:3085',
+    },
+  }, socket, Buffer.alloc(0), peer('remote'))
+  await socket.ended
+
+  assert.match(socket.writes[0], /^HTTP\/1\.1 403 Forbidden/)
+  assert.equal(seen.connectionReads, 0)
+})
+
+test('缺少 principal 的 Peer 仅允许只读访问，写操作与终端均返回 403', async (t) => {
+  const seen = setup(t)
+  const restRoute = seen.routes.find(item => item.path === '/api/container-manager')
+  const upgradeRoute = seen.upgrades.find(item => item.path === '/api/container-manager/terminal')
+  assert.ok(restRoute)
+  assert.ok(upgradeRoute)
+
+  const anonymousPeer = { signal: new AbortController().signal }
+
+  const readRes = await callRest(restRoute, {
+    url: '/api/container-manager/static/__missing__.js',
+    peer: anonymousPeer,
+  })
+  assert.equal(readRes.statusCode, 404, readRes.state.body)
+
+  const writeRes = await callRest(restRoute, {
+    method: 'POST',
+    url: '/api/container-manager/config',
+    headers: { 'content-type': 'application/json', 'x-cm-request': '1' },
+    body: {},
+    peer: anonymousPeer,
+  })
+  assert.equal(writeRes.statusCode, 403)
+  assert.equal(writeRes.json().error.code, 'UNAUTHORIZED')
+
+  const socket = makeSocket()
+  upgradeRoute.handler({
+    method: 'GET',
+    url: '/api/container-manager/terminal?node=local-podman',
+    headers: {
+      host: '127.0.0.1:3085',
+      origin: 'http://127.0.0.1:3085',
+    },
+  }, socket, Buffer.alloc(0), anonymousPeer)
+  await socket.ended
+
+  assert.match(socket.writes[0], /^HTTP\/1\.1 403 Forbidden/)
+  assert.equal(seen.connectionReads, 0)
+})
